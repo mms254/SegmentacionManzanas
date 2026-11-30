@@ -115,3 +115,93 @@ sintético. Las tablas (CSV y Markdown) y figuras se guardan en
 ```powershell
 .\.venv-project\Scripts\jupyter-nbconvert.exe --to notebook --execute --inplace experimentos/preprocesado.ipynb
 ```
+
+## Fase 2: modelos y experimentos E1–E4
+
+`src/experimentos.py` ejecuta los cuatro experimentos de cada modelo con la
+validación cruzada de 5 pliegues:
+
+| Experimento | Preprocesado | Hiperparámetros |
+|---|---|---|
+| E1 | P0 (gris estándar) | por defecto |
+| E2 | P7 (gris de manzana) | por defecto |
+| E3 | P0 | Optuna (modelo + postprocesado) |
+| E4 | ajustable (gris, filtro, gamma) | Optuna (preprocesado + modelo + postprocesado) |
+
+Optuna (TPE con semilla fija y *pruning* por mediana tras cada pliegue)
+maximiza el F1 medio de los pliegues; `OPTUNA_INTENTOS` en `config.py` fija el
+número de intentos. El primer intento es siempre una configuración de
+referencia (`params_iniciales_optuna` del modelo), para que la búsqueda parta
+de algo que ya funciona. Los resultados están en el notebook
+[`experimentos/modelos.ipynb`](./experimentos/modelos.ipynb) y en
+`resultados/modelos/`.
+
+### Cómo añadir un modelo
+
+1. Crear `src/modelos/mN_nombre.py` con una clase que herede de `ModeloBase`
+   (ver `m1_umbralizacion.py` como ejemplo) y defina:
+   - `nombre`, `params_por_defecto` (los de E1/E2) y `rangos` (para Optuna).
+   - `fit(imagenes, mascaras)` si es supervisado (recibe `ImagenProcesada`
+     con `rgb`, `color` y `gris`, y las máscaras a escala 0,5).
+   - `score_map(imagen)`: mapa uint8 0–255, mayor = más manzana (para las
+     curvas ROC y PR).
+   - `mascara_cruda(imagen)`: máscara booleana antes del postprocesado.
+   - Opcional: `params_iniciales_optuna` y un `espacio_busqueda` propio si
+     algunos parámetros solo tienen sentido con otros (como en M1).
+2. Registrarla en `src/modelos/__init__.py` (`MODELOS["mN"] = Clase`).
+3. Probarla primero solo con E1 y E2, que son rápidos:
+
+```python
+from src.experimentos import ejecutar_modelo
+salidas = ejecutar_modelo(MiModelo, muestras, pliegues, n_intentos=0, experimentos=["E1", "E2"])
+```
+
+4. Añadirla a `MODELOS_A_EJECUTAR` en el notebook de modelos para E1–E4.
+
+### Modelos supervisados por píxel (M5–M7)
+
+`src/modelos/por_pixel.py` define `ModeloPorPixel`, la base común de KNN, SVM y
+Random Forest. Se encarga de:
+
+- Muestrear los píxeles de entrenamiento: `pixeles_por_clase` de manzana y de
+  fondo de cada imagen, para que ni el fondo ni las imágenes con muchas
+  manzanas dominen.
+- Calcular el vector de características (`src/caracteristicas/vector.py`):
+  los 3 canales de `imagen.color` (RGB en P0, Lab en P7), el gris del
+  preprocesado, su media local, la desviación local, Sobel y el LBP
+  retroproyectado. Se estandarizan con la media y la desviación de train.
+- Calibrar el umbral: como se entrena con clases equilibradas pero en la imagen
+  solo hay ≈ 4 % de manzana, tras entrenar se elige el umbral con mejor F1 en
+  una muestra uniforme de píxeles de train (`calibrar_umbral`, activado por
+  defecto). Con un umbral fijo de 0,5 el modelo marca demasiado.
+- Opcional, para los modelos lentos: `paso_prediccion = 2` predice uno de cada
+  2 píxeles en cada eje e interpola el mapa (≈ 35 % menos tiempo, 0,01–0,04
+  menos de F1 con un Random Forest de prueba).
+
+Cada modelo solo implementa `entrenar(x, y)` y `probabilidad(x)` con `cv2.ml`
+y añade sus parámetros con `combinar(PARAMS_COMUNES, {...})`:
+
+```python
+class RandomForest(ModeloPorPixel):
+    nombre = "M7_random_forest"
+    params_por_defecto = combinar(PARAMS_COMUNES, {"arboles": 20, "profundidad": 10})
+    rangos = combinar(RANGOS_COMUNES, {"arboles": ("int", 10, 100, 10), "profundidad": ("int", 4, 20, 2)})
+
+    def entrenar(self, x, y):
+        self.bosque = cv2.ml.RTrees_create()
+        self.bosque.setMaxDepth(int(self.params["profundidad"]))
+        self.bosque.setTermCriteria((cv2.TERM_CRITERIA_MAX_ITER, int(self.params["arboles"]), 0))
+        self.bosque.train(x, cv2.ml.ROW_SAMPLE, y)
+
+    def probabilidad(self, x):
+        _, votos = self.bosque.predict(x, flags=cv2.ml.DTREES_PREDICT_SUM)
+        return np.clip(votos.ravel() / int(self.params["arboles"]), 0, 1)
+```
+
+Un Random Forest de prueba así (20 árboles, profundidad 10) da F1 ≈ 0,75 en E1
+y ≈ 0,73 en E2, frente a 0,674 del mejor M1, y tarda ≈ 60 s por evaluación con
+validación cruzada. Es orientativo: el M7 definitivo puede ser distinto.
+
+Nota: `cv2.ml` no está en OpenCV 5, por eso `requirements.txt` fija
+`opencv-python<5`. Si tu entorno tiene la 5, reinstala con
+`pip install -r requirements.txt`.

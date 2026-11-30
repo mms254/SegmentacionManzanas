@@ -28,6 +28,9 @@ class ModeloBase:
     nombre = "base"
     params_por_defecto: dict[str, Any] = {}
     rangos: dict[str, tuple] = {}
+    # Parámetros del primer intento de Optuna (por defecto, los de params_por_defecto
+    # que tienen rango). Sirve para arrancar la búsqueda desde una configuración conocida.
+    params_iniciales_optuna: dict[str, Any] | None = None
 
     def __init__(self, params: dict | None = None, post_params: dict | None = None):
         self.params = dict(self.params_por_defecto)
@@ -51,6 +54,21 @@ class ModeloBase:
         for clave, rango in postprocesado.RANGOS.items():
             post_params[clave] = sugerir(trial, "post_" + clave, rango)
         return params, post_params
+
+    @classmethod
+    def intento_inicial(cls) -> dict[str, Any]:
+        """Primer intento de Optuna con los nombres que usa `espacio_busqueda`."""
+        iniciales = cls.params_iniciales_optuna
+        if iniciales is None:
+            iniciales = {}
+            for clave in cls.rangos:
+                iniciales[clave] = cls.params_por_defecto[clave]
+        intento = {}
+        for clave, valor in iniciales.items():
+            intento["modelo_" + clave] = valor
+        for clave, valor in postprocesado.PARAMS_POR_DEFECTO.items():
+            intento["post_" + clave] = valor
+        return intento
 
     def con_params(self, params: dict, post_params: dict | None = None) -> "ModeloBase":
         nuevos_params = dict(self.params)

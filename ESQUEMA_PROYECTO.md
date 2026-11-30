@@ -118,7 +118,7 @@ El `score_map` continuo es necesario para calcular **ROC-AUC y PR-AUC**. Todos l
 | *(M8 opc.)* | `m8_hough_watershed.py` | **Transformada de Hough de círculos** + Watershed (T4, T5): detección y conteo de instancias | Bordes Canny del mapa de color | Votos del acumulador | dp, minDist, param1/2, radios | Gongal et al. 2015 (revisión): Hough circular, clásico en fruta redonda |
 
 **Notas de implementación:**
-- **Vector de características por píxel** (`features.py`): color en 2–3 espacios, gris de manzana, media y desviación local (ventana w), magnitud del gradiente Sobel e histograma LBP local (T4, T6). Opciones también para Optuna.
+- **Vector de características por píxel** (`src/caracteristicas/vector.py`, usado por la base común `src/modelos/por_pixel.py` de M5–M7): color en 2–3 espacios, gris de manzana, media y desviación local (ventana w), magnitud del gradiente Sobel e histograma LBP local (T4, T6). Opciones también para Optuna.
 - **Muestreo de entrenamiento** para KNN, SVM y RF: unos 20–50 mil píxeles **balanceados** (50/50, o con pesos de clase), porque entrenar con los ~55 M píxeles no es viable y el desbalanceo sesgaría el modelo.
 - Los modelos supervisados (M3, M5, M6, M7) usan las máscaras de train. Los no supervisados (M1, M2, M4) solo las usan para elegir el umbral o el clúster de manzana.
 
@@ -197,7 +197,7 @@ proyecto/
 │   │   ├── postprocesado.py     # morfología, CCL + filtro área/circularidad, watershed
 │   │   └── pipelines.py         # definiciones P0…P6
 │   ├── caracteristicas/
-│   │   └── features.py          # vector por píxel: color, estadísticos locales, Sobel, LBP
+│   │   └── vector.py            # vector por píxel: color, estadísticos locales, Sobel, LBP
 │   ├── modelos/
 │   │   ├── base.py              # interfaz común ModeloBase
 │   │   ├── m1_umbralizacion.py

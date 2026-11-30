@@ -1,0 +1,5 @@
+modelo,experimento,modelo_metodo,modelo_offset,post_apertura,post_cierre,post_huecos_max,post_area_min,post_circularidad_min,pre_filtro,pre_usar_gamma,pre_gris,modelo_k,modelo_peso_gris,modelo_peso_espacial,modelo_grupos_manzana,modelo_umbral,pre_bilateral__d,pre_bilateral__sigma_color,pre_bilateral__sigma_espacio,pre_retro__bins
+m1,E3,iterativo,29.975971456494296,5,1,200,50,0.32305144490631454,,,,,,,,,,,,
+m1,E4,calibrado,0.0,3,5,200,20,0.0,ninguno,False,manzana,,,,,,,,,
+m2,E3,,,3,1,50,40,0.2251278736186909,,,,11,1.0789570506574298,0.5108785187395225,2,0.300279097817465,,,,
+m2,E4,,,5,7,150,20,0.14983530578606638,bilateral,False,retroproyeccion,7,1.0543679745904577,0.029016542014670847,1,0.3705327362277578,7,69.3560523023262,7.23175702452432,48

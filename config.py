@@ -16,3 +16,6 @@ YELLOW_IMAGE_MAX_INDEX = 65
 IMAGE_SCALE = 0.5
 EDA_OUTPUT_DIR = PROJECT_ROOT / "resultados" / "eda"
 PREPROCESADO_OUTPUT_DIR = PROJECT_ROOT / "resultados" / "preprocesado"
+MODELOS_OUTPUT_DIR = PROJECT_ROOT / "resultados" / "modelos"
+# Intentos de Optuna por modelo y experimento (E3 y E4)
+OPTUNA_INTENTOS = 40

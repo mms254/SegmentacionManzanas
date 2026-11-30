@@ -1,5 +1,6 @@
 numpy>=2.0
-opencv-python>=4.8
+opencv-python>=4.8,<5  # OpenCV 5 saca cv2.ml (KNN, SVM, RTrees, EM) del paquete principal
 matplotlib>=3.8
 ipykernel>=6.0
 nbconvert>=7.0
+optuna>=4.0

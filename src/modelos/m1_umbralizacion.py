@@ -26,7 +26,8 @@ import numpy as np
 
 from src.metricas.curvas import curves_from_histograms, score_histograms
 from src.modelos.base import ModeloBase
-from src.preprocesado.pipelines import ImagenProcesada
+from src.preprocesado import postprocesado
+from src.preprocesado.pipelines import ImagenProcesada, sugerir
 
 METODOS = ("calibrado", "fijo", "otsu", "iterativo", "multiotsu", "adaptativo", "niblack", "sauvola")
 
@@ -107,6 +108,8 @@ class Umbralizacion(ModeloBase):
         "k": 0.2,
         "umbral_fijo": 128,
     }
+    # Primer intento de Optuna: el umbral calibrado, la mejor configuración del notebook de preprocesado
+    params_iniciales_optuna = {"metodo": "calibrado", "offset": 0.0}
     rangos = {
         "metodo": ("cat", METODOS),
         "offset": ("float", -40.0, 40.0, False),
@@ -118,6 +121,26 @@ class Umbralizacion(ModeloBase):
     def __init__(self, params: dict | None = None, post_params: dict | None = None):
         super().__init__(params, post_params)
         self.umbral_calibrado = None
+
+    @classmethod
+    def espacio_busqueda(cls, trial) -> tuple[dict, dict]:
+        """Búsqueda condicional: cada método solo propone los parámetros que usa.
+
+        Así Optuna no gasta intentos variando parámetros que no influyen (por
+        ejemplo, la ventana con un umbral global).
+        """
+        metodo = sugerir(trial, "modelo_metodo", cls.rangos["metodo"])
+        params = {"metodo": metodo, "offset": sugerir(trial, "modelo_offset", cls.rangos["offset"])}
+        if metodo == "fijo":
+            params["umbral_fijo"] = sugerir(trial, "modelo_umbral_fijo", cls.rangos["umbral_fijo"])
+        if metodo in ("adaptativo", "niblack", "sauvola"):
+            params["ventana"] = sugerir(trial, "modelo_ventana", cls.rangos["ventana"])
+        if metodo in ("niblack", "sauvola"):
+            params["k"] = sugerir(trial, "modelo_k", cls.rangos["k"])
+        post_params = {}
+        for clave, rango in postprocesado.RANGOS.items():
+            post_params[clave] = sugerir(trial, "post_" + clave, rango)
+        return params, post_params
 
     def fit(self, imagenes, mascaras) -> "Umbralizacion":
         """Solo el método "calibrado" aprende: el umbral con mejor F1 en train."""
