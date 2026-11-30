@@ -67,12 +67,6 @@ textura (LBP, Sobel, desviación local) · tamaño y forma de las manzanas (y el
 anotaciones incompletas · conclusiones. Las figuras y tablas se guardan también
 en `resultados/eda/` para la memoria.
 
-Ejecuta las pruebas con:
-
-```powershell
-python -m unittest discover -s tests
-```
-
 El dataset debe estar en `dataset_manzanas/`, con las subcarpetas `imagenes/`
 y `mascaras/`.
 
@@ -85,3 +79,33 @@ samples = load_dataset()
 for fold in stratified_kfold(samples):
     print(len(fold.train), len(fold.validation))   # 80 20
 ```
+
+## Fase 1: preprocesado, postprocesado y primer modelo
+
+- `src/preprocesado/filtros.py`: media, gaussiano, mediana, bilateral y Kalman
+  (tema 9) aplicado por filas y columnas.
+- `src/preprocesado/contraste.py`: gamma, transformada logarítmica,
+  ecualización y CLAHE, siempre sobre la luminosidad para no alterar el color.
+- `src/preprocesado/pipelines.py`: configuraciones P0–P6 (y PK, con Kalman).
+  Cada una entrega `rgb`, `color` (RGB o Lab) y `gris` (gris estándar en
+  P0–P4, gris de manzana en P5, retroproyección Cr–Cb aprendida en P6). Los
+  parámetros se llaman `paso__parametro` y `espacio_busqueda(trial)` da sus
+  rangos para Optuna (E4).
+- `src/preprocesado/postprocesado.py`: apertura, cierre, filtro de componentes
+  por área y circularidad, y watershed para separar manzanas.
+- `src/modelos/base.py`: interfaz común (`fit`, `score_map`, `mascara_cruda`,
+  `predict`, `espacio_busqueda`). `src/modelos/m1_umbralizacion.py`: Otsu,
+  iterativo, multi-Otsu, adaptativo, Niblack y Sauvola.
+- `src/evaluacion.py`: trabaja a escala 0,5 y evalúa a resolución original;
+  métricas por imagen, micro, ROC-AUC/PR-AUC y desglose por variedad.
+
+Experimentos (sobre validación; el test se reserva para el final):
+
+```powershell
+python experimentos/ablacion_preprocesado.py --modelo m1
+python experimentos/robustez_ruido.py
+```
+
+Guardan las tablas en `resultados/tablas/` (CSV y Markdown) y las figuras en
+`resultados/figuras/`. La fila P0 de la ablación es el experimento E1 del
+modelo y la mejor configuración es la que se usa en E2.

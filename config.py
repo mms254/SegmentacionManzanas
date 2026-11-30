@@ -15,3 +15,5 @@ N_FOLDS = 5
 YELLOW_IMAGE_MAX_INDEX = 65
 IMAGE_SCALE = 0.5
 EDA_OUTPUT_DIR = PROJECT_ROOT / "resultados" / "eda"
+TABLAS_DIR = PROJECT_ROOT / "resultados" / "tablas"
+FIGURAS_DIR = PROJECT_ROOT / "resultados" / "figuras"

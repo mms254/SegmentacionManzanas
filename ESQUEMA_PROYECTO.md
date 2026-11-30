@@ -53,8 +53,9 @@ Cada técnica es una función pura `img → img`. Una **configuración de prepro
 | Gaussiano (`cv2.GaussianBlur`) | Ruido gaussiano del sensor | k, σ ∈ [0.3, 3] |
 | Mediana (`cv2.medianBlur`) | Ruido **sal y pimienta** y brillos especulares en la piel | k ∈ {3,5,7} |
 | Bilateral (`cv2.bilateralFilter`) | Suaviza conservando bordes (Tomasi & Manduchi, 1998) | d, σColor, σSpace |
+| Kalman (`filtros.filtro_kalman`) | Lo propone el profesor; está en el tema 9 (seguimiento). Se aplica a cada fila y columna como si fueran secuencias | Q, R (log) |
 
-*(Kalman descartado: no está en el temario y está pensado para secuencias temporales, no para imágenes estáticas.)*
+*(Kalman está pensado para secuencias temporales, no para imágenes estáticas: con Q y R constantes equivale a un suavizado exponencial. Se incluye como configuración PK para compararlo con los filtros del tema 3.)*
 
 **Experimento de robustez:** añadir artificialmente ruido sal y pimienta y ruido gaussiano a las imágenes de validación y medir cuánto recupera cada filtro. Eso demuestra para qué sirve cada uno, en vez de solo afirmarlo.
 
