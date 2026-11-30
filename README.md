@@ -10,11 +10,13 @@ El diseño y las fases del trabajo están descritos en
 El loader de `src/datos/loader.py` empareja imágenes y máscaras por nombre,
 convierte las imágenes BGR de OpenCV a RGB, binariza las máscaras con el umbral
 `>127`, valida las dimensiones y guarda una caché local `.npy` en `.cache/`.
-La partición es determinista (60/20/20) y estratificada por variedad:
+El test lo forman imágenes nuevas que se entregan aparte, así que las 100
+imágenes son el conjunto de desarrollo y se usa **validación cruzada de 5
+pliegues** (`stratified_kfold`, `N_FOLDS = 5` en `config.py`): 5 pliegues de 20
+imágenes, por imagen, estratificados por variedad y con semilla fija. Cada
+imagen se valida una sola vez y cada pliegue tiene 13–14 amarillas y 6–7 rojas.
 `img_000`–`img_065` son amarillas (66) y `img_066`–`img_099` rojas (34),
-comprobado midiendo el color de las máscaras. Los sobrantes del redondeo se
-reparten por el método del mayor resto, así que el total queda en 60/20/20
-(train 40+20, validación 13+7, test 13+7).
+comprobado midiendo el color de las máscaras.
 
 - `src/metricas/pixel.py`: F1/Dice, IoU, MCC, balanced accuracy, kappa de Cohen
   y tasas de confusión, en NumPy y sin scikit-learn.
@@ -50,17 +52,18 @@ El último comando registra el entorno como kernel de Jupyter dentro del propio
 
 Todo el EDA está en un único notebook, [`experimentos/eda.ipynb`](./experimentos/eda.ipynb),
 que explica y justifica cada paso y termina con una tabla de decisiones para el
-preprocesado, los modelos y las métricas. No usa el split de test. Para
+preprocesado, los modelos y las métricas. El análisis descriptivo usa las 100
+imágenes y las comparaciones que aprenden usan la validación cruzada. Para
 abrirlo, selecciona el kernel *Python (segmentacion-manzanas)*; para volver a
-ejecutarlo entero desde la terminal (≈40 s):
+ejecutarlo entero desde la terminal (≈4 min):
 
 ```powershell
 .\.venv-project\Scripts\jupyter-nbconvert.exe --to notebook --execute --inplace experimentos/eda.ipynb
 ```
 
-Secciones: verificación del dataset · variedades · split · desbalanceo ·
+Secciones: verificación del dataset · variedades · validación cruzada · desbalanceo ·
 separabilidad de canales por variedad · candidatos a "gris de manzana" ·
-textura (LBP, Sobel, desviación local) · tamaño y forma de las manzanas · iluminación, sobreexposición y ruido ·
+textura (LBP, Sobel, desviación local) · tamaño y forma de las manzanas (y elección de la escala de trabajo) · iluminación, sobreexposición y ruido ·
 anotaciones incompletas · conclusiones. Las figuras y tablas se guardan también
 en `resultados/eda/` para la memoria.
 
@@ -73,11 +76,12 @@ python -m unittest discover -s tests
 El dataset debe estar en `dataset_manzanas/`, con las subcarpetas `imagenes/`
 y `mascaras/`.
 
-Para cargar y consultar la partición desde Python:
+Para cargar el dataset y recorrer los pliegues desde Python:
 
 ```python
-from src.datos.loader import load_dataset, stratified_split
+from src.datos.loader import load_dataset, stratified_kfold
 
 samples = load_dataset()
-split = stratified_split(samples)
+for fold in stratified_kfold(samples):
+    print(len(fold.train), len(fold.validation))   # 80 20
 ```

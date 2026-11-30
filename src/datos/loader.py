@@ -10,10 +10,8 @@ import numpy as np
 from config import (
     CACHE_DIR,
     DATASET_DIR,
+    N_FOLDS,
     RANDOM_SEED,
-    TEST_RATIO,
-    TRAIN_RATIO,
-    VALIDATION_RATIO,
     YELLOW_IMAGE_MAX_INDEX,
 )
 
@@ -38,10 +36,11 @@ class DatasetSample:
 
 
 @dataclass(frozen=True)
-class DatasetSplit:
+class DatasetFold:
+    """Un pliegue de la validación cruzada: imágenes de entrenamiento y de validación."""
+
     train: tuple[str, ...]
     validation: tuple[str, ...]
-    test: tuple[str, ...]
 
 
 def _read_or_cache(
@@ -154,63 +153,46 @@ def load_dataset(
     return samples
 
 
-def _split_counts(total: int, ratios: tuple[float, float, float]) -> tuple[int, int, int]:
-    """Reparte `total` según `ratios` con el método del mayor resto.
-
-    El redondeo hacia abajo de cada proporción pierde imágenes (p. ej. 66 →
-    39/13/13 = 65); las sobrantes se asignan a los splits con mayor parte decimal,
-    de modo que con 66 + 34 imágenes el total queda exactamente en 60/20/20.
-    """
-    exact = [total * ratio for ratio in ratios]
-    counts = [int(np.floor(value)) for value in exact]
-    remainders = [value - count for value, count in zip(exact, counts)]
-    for index in sorted(range(3), key=lambda i: (-remainders[i], i))[: total - sum(counts)]:
-        counts[index] += 1
-    return counts[0], counts[1], counts[2]
-
-
-def stratified_split(
+def stratified_kfold(
     samples: list[DatasetSample],
+    n_folds: int = N_FOLDS,
     seed: int = RANDOM_SEED,
-    train_ratio: float = TRAIN_RATIO,
-    validation_ratio: float = VALIDATION_RATIO,
-    test_ratio: float = TEST_RATIO,
-) -> DatasetSplit:
-    """Divide por imagen, manteniendo las proporciones dentro de cada variedad."""
-    ratios = (train_ratio, validation_ratio, test_ratio)
-    if any(ratio <= 0 for ratio in ratios) or not np.isclose(sum(ratios), 1.0):
-        raise ValueError("Las proporciones deben ser positivas y sumar 1.")
+) -> list[DatasetFold]:
+    """Validación cruzada de k pliegues, por imagen y estratificada por variedad.
+
+    Las 100 imágenes son el conjunto de desarrollo: el test lo da el profesor
+    aparte. Cada imagen aparece exactamente una vez en validación. Dentro de cada
+    variedad las imágenes se barajan (semilla fija) y se reparten en orden entre
+    los pliegues; la variedad siguiente empieza en el pliegue donde terminó la
+    anterior, así los pliegues quedan del mismo tamaño (66 + 34 → 5 × 20, con
+    13–14 amarillas y 6–7 rojas en cada uno).
+    """
+    if n_folds < 2:
+        raise ValueError("Se necesitan al menos 2 pliegues.")
+    if len(samples) < n_folds:
+        raise ValueError(f"No hay imágenes suficientes ({len(samples)}) para {n_folds} pliegues.")
 
     groups: dict[str, list[str]] = {}
     for sample in samples:
         groups.setdefault(sample.variety, []).append(sample.image_id)
-    if not groups:
-        raise ValueError("No se puede dividir un dataset vacío.")
 
     rng = np.random.default_rng(seed)
-    split_ids: dict[str, list[str]] = {"train": [], "validation": [], "test": []}
+    validation_ids: list[list[str]] = [[] for _ in range(n_folds)]
+    next_fold = 0
     for variety in sorted(groups):
-        ids = np.asarray(sorted(groups[variety]))
-        if len(ids) < 3:
-            raise ValueError(
-                f"La variedad '{variety}' necesita al menos 3 imágenes para "
-                "estar representada en train, validation y test."
-            )
-        shuffled_ids = rng.permutation(ids)
-        train_count, validation_count, _ = _split_counts(len(ids), ratios)
-        if train_count == 0 or validation_count == 0 or train_count + validation_count >= len(ids):
-            raise ValueError(
-                f"No se pueden representar los tres splits en la variedad '{variety}' "
-                f"con {len(ids)} imágenes y las proporciones indicadas."
-            )
-        split_ids["train"].extend(shuffled_ids[:train_count].tolist())
-        split_ids["validation"].extend(
-            shuffled_ids[train_count : train_count + validation_count].tolist()
-        )
-        split_ids["test"].extend(shuffled_ids[train_count + validation_count :].tolist())
+        shuffled_ids = rng.permutation(np.asarray(sorted(groups[variety])))
+        for image_id in shuffled_ids.tolist():
+            validation_ids[next_fold].append(image_id)
+            next_fold = (next_fold + 1) % n_folds
 
-    return DatasetSplit(
-        train=tuple(sorted(split_ids["train"])),
-        validation=tuple(sorted(split_ids["validation"])),
-        test=tuple(sorted(split_ids["test"])),
-    )
+    all_ids = sorted(sample.image_id for sample in samples)
+    folds: list[DatasetFold] = []
+    for fold_validation in validation_ids:
+        held_out = set(fold_validation)
+        folds.append(
+            DatasetFold(
+                train=tuple(image_id for image_id in all_ids if image_id not in held_out),
+                validation=tuple(sorted(fold_validation)),
+            )
+        )
+    return folds

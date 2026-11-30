@@ -21,20 +21,20 @@
 
 ```
  imágenes ─► [0. Carga + split] ─► [1. PREPROCESADO] ─► [2. MODELO] ─► [3. POSTPROCESADO] ─► [4. MÉTRICAS]
-   +máscaras   train/val/test      filtros, color,       6-7 modelos     morfología, CCL,      píxel, curvas,
-               (60/20/20,          contraste, mapa       (1 .py c/u)     watershed            objeto, tiempo
-               estratificado)      "manzana-gris"             ▲
-                                                            Optuna (TPE + pruning) sobre VALIDACIÓN
+   +máscaras   validación cruzada  filtros, color,       6-7 modelos     morfología, CCL,      píxel, curvas,
+               (5 pliegues 80/20;  contraste, mapa       (1 .py c/u)     watershed            objeto, tiempo
+               test externo)       "manzana-gris"             ▲
+                                                            Optuna (TPE + pruning): F1 medio de los 5 pliegues
 ```
 
-Regla metodológica: **Optuna ajusta siempre sobre validación y el test se evalúa una sola vez** al final de cada experimento. Si no, las métricas estarían infladas.
+Regla metodológica: el test son imágenes nuevas que da el profesor aparte. **Optuna ajusta con la validación cruzada de 5 pliegues** (F1 medio; el pruning puede cortar un intento tras cada pliegue), cada modelo se reentrena con las 100 imágenes y **el test se evalúa una sola vez** al final. Si no, las métricas estarían infladas.
 
 ---
 
 ## 2. Fase 0: Carga, split y análisis exploratorio (EDA)
 
 1. `loader.py`: leer imágenes (BGR→RGB) y máscaras (binarizar `>127`), con caché en `.npy`.
-2. Split por imagen, estratificado por variedad (roja/amarilla): 60 train / 20 val / 20 test, con semilla fija.
+2. Validación cruzada de 5 pliegues (80/20) por imagen, estratificada por variedad (roja/amarilla), con semilla fija. El test lo da el profesor aparte (imágenes nuevas).
 3. **EDA para justificar el preprocesado** (va en la memoria):
    - Histogramas manzana-vs-fondo de cada canal en RGB, HSV, Lab, YCrCb y gris (tema 2, tema 6).
    - Separabilidad de cada canal con la **varianza interclase / intraclase** entre manzana y fondo (el mismo criterio que usa Otsu, tema 5) y el AUC de cada canal usado como clasificador (métricas del tema 5). Así se elige el canal de forma objetiva.
@@ -56,7 +56,7 @@ Cada técnica es una función pura `img → img`. Una **configuración de prepro
 
 *(Kalman descartado: no está en el temario y está pensado para secuencias temporales, no para imágenes estáticas.)*
 
-**Experimento de robustez:** añadir artificialmente ruido sal y pimienta y ruido gaussiano a las imágenes de test y medir cuánto recupera cada filtro. Eso demuestra para qué sirve cada uno, en vez de solo afirmarlo.
+**Experimento de robustez:** añadir artificialmente ruido sal y pimienta y ruido gaussiano a las imágenes de validación y medir cuánto recupera cada filtro. Eso demuestra para qué sirve cada uno, en vez de solo afirmarlo.
 
 ### 3.2 Contraste e iluminación (temas 3 y 6)
 - Corrección gamma / transformada logarítmica, para escenas a contraluz.
