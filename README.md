@@ -82,30 +82,36 @@ for fold in stratified_kfold(samples):
 
 ## Fase 1: preprocesado, postprocesado y primer modelo
 
-- `src/preprocesado/filtros.py`: media, gaussiano, mediana, bilateral y Kalman
-  (tema 9) aplicado por filas y columnas.
+- `src/preprocesado/filtros.py`: media, gaussiano, mediana y bilateral.
 - `src/preprocesado/contraste.py`: gamma, transformada logarítmica,
   ecualización y CLAHE, siempre sobre la luminosidad para no alterar el color.
-- `src/preprocesado/pipelines.py`: configuraciones P0–P6 (y PK, con Kalman).
-  Cada una entrega `rgb`, `color` (RGB o Lab) y `gris` (gris estándar en
-  P0–P4, gris de manzana en P5, retroproyección Cr–Cb aprendida en P6). Los
-  parámetros se llaman `paso__parametro` y `espacio_busqueda(trial)` da sus
-  rangos para Optuna (E4).
-- `src/preprocesado/postprocesado.py`: apertura, cierre, filtro de componentes
-  por área y circularidad, y watershed para separar manzanas.
+- `src/preprocesado/pipelines.py`: configuraciones P0–P6 de la ablación y las
+  configuraciones base de los modelos, sin filtros: P7 (gris de manzana, por
+  defecto) y P8 (retroproyección Cr–Cb). Cada una entrega
+  `rgb`, `color` (RGB o Lab) y `gris` (gris estándar en P0–P4, gris de manzana
+  en P5, retroproyección Cr–Cb aprendida en P6). Los parámetros se llaman
+  `paso__parametro` y `espacio_busqueda(trial)` da sus rangos para Optuna (E4).
+- `src/preprocesado/postprocesado.py`: apertura, cierre, relleno de huecos
+  interiores, filtro de componentes por área y circularidad, y watershed para
+  separar manzanas.
 - `src/modelos/base.py`: interfaz común (`fit`, `score_map`, `mascara_cruda`,
-  `predict`, `espacio_busqueda`). `src/modelos/m1_umbralizacion.py`: Otsu,
-  iterativo, multi-Otsu, adaptativo, Niblack y Sauvola.
-- `src/evaluacion.py`: trabaja a escala 0,5 y evalúa a resolución original;
-  métricas por imagen, micro, ROC-AUC/PR-AUC y desglose por variedad.
+  `predict`, `espacio_busqueda`). `src/modelos/m1_umbralizacion.py`: umbral
+  calibrado en train, fijo, Otsu, iterativo, multi-Otsu, adaptativo, Niblack y
+  Sauvola.
+- `src/evaluacion.py`: `validacion_cruzada(pipeline, modelo, muestras, pliegues)`
+  ajusta en las 80 imágenes de cada pliegue y mide en sus 20 de validación. Trabaja
+  a escala 0,5 y evalúa a resolución original; da F1, IoU, MCC, precisión y
+  recall (media ± desviación de los pliegues), F1 por variedad y ROC-AUC/PR-AUC
+  fuera de pliegue.
 
-Experimentos (sobre validación; el test se reserva para el final):
+Los experimentos de esta fase están en el notebook
+[`experimentos/preprocesado.ipynb`](./experimentos/preprocesado.ipynb), que
+explica y justifica cada paso: ablación P0–P6 con M1, aporte de cada paso al
+gris de manzana (de donde salen P7 y P8), transformaciones de contraste, pesos
+de Cr y Cb, efecto del postprocesado y robustez de los filtros al ruido
+sintético. Las tablas (CSV y Markdown) y figuras se guardan en
+`resultados/preprocesado/`. Para ejecutarlo desde la terminal (≈4 min):
 
 ```powershell
-python experimentos/ablacion_preprocesado.py --modelo m1
-python experimentos/robustez_ruido.py
+.\.venv-project\Scripts\jupyter-nbconvert.exe --to notebook --execute --inplace experimentos/preprocesado.ipynb
 ```
-
-Guardan las tablas en `resultados/tablas/` (CSV y Markdown) y las figuras en
-`resultados/figuras/`. La fila P0 de la ablación es el experimento E1 del
-modelo y la mejor configuración es la que se usa en E2.

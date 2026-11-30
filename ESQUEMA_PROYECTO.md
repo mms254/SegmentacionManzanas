@@ -53,9 +53,8 @@ Cada técnica es una función pura `img → img`. Una **configuración de prepro
 | Gaussiano (`cv2.GaussianBlur`) | Ruido gaussiano del sensor | k, σ ∈ [0.3, 3] |
 | Mediana (`cv2.medianBlur`) | Ruido **sal y pimienta** y brillos especulares en la piel | k ∈ {3,5,7} |
 | Bilateral (`cv2.bilateralFilter`) | Suaviza conservando bordes (Tomasi & Manduchi, 1998) | d, σColor, σSpace |
-| Kalman (`filtros.filtro_kalman`) | Lo propone el profesor; está en el tema 9 (seguimiento). Se aplica a cada fila y columna como si fueran secuencias | Q, R (log) |
 
-*(Kalman está pensado para secuencias temporales, no para imágenes estáticas: con Q y R constantes equivale a un suavizado exponencial. Se incluye como configuración PK para compararlo con los filtros del tema 3.)*
+*(Kalman descartado: no está en el temario y está pensado para secuencias temporales, no para imágenes estáticas.)*
 
 **Experimento de robustez:** añadir artificialmente ruido sal y pimienta y ruido gaussiano a las imágenes de validación y medir cuánto recupera cada filtro. Eso demuestra para qué sirve cada uno, en vez de solo afirmarlo.
 
@@ -73,7 +72,7 @@ La nota del profesor ("al pasar a gris el rojo pasa a amarillo y queda más visi
 | Canal H y S (HSV) | Matiz y saturación, separados del brillo | T2 (HSV: "segmentación basada en color", "más robusto ante cambios de iluminación") | Wang et al. (2013) |
 | V (YUV) / Cr (YCrCb) | V = 0,877·(R − Y): diferencia de color rojo-luminancia | T2 (fórmulas de YUV y YCrCb) | Bulanon et al. (2002) usan R−Y para manzanas Fuji |
 | **Retroproyección del histograma** | Histograma 2D (p. ej. a\*–b\* o H–S) de los píxeles de manzana de train, normalizado. Cada píxel recibe P(manzana \| color) y se obtiene una imagen en gris de probabilidad | T6 (normalización del histograma: "interpretar probabilidades, segmentar objetos") | — |
-| Combinación ponderada | Gris = α·a\* + β·b\* + γ·Cr (normalizado), con pesos α, β, γ como hiperparámetros de Optuna | T3 (transformaciones de intensidad) + ajuste con Optuna | Propuesta propia, justificada con el EDA |
+| Combinación ponderada | Gris = peso·Cr + (1 − peso)·(255 − Cb), con el peso como hiperparámetro de Optuna (gris `"ponderado"`) | T3 (transformaciones de intensidad) + ajuste con Optuna | Propuesta propia. El notebook de preprocesado (§6) muestra que peso = 0,5 (el gris de manzana) es el óptimo global |
 
 ### 3.4 Configuraciones de preprocesado a comparar (tablas)
 | ID | Cadena |
@@ -85,9 +84,11 @@ La nota del profesor ("al pasar a gris el rojo pasa a amarillo y queda más visi
 | P4 | Bilateral + CLAHE(L) |
 | P5 | Bilateral + CLAHE + espacio de color (Lab/HSV) |
 | **P6 (completo)** | P5 + "gris de manzana" (retroproyección del histograma o combinación ponderada) como canal adicional |
+| **P7 / P8 (base)** | Solo la transformación de color, sin filtros ni CLAHE: gris de manzana (P7) o retroproyección Cr–Cb (P8). Son la configuración por defecto de los modelos, porque el notebook de preprocesado mostró que los filtros y CLAHE no aportan sobre el gris de manzana |
 
 ### 3.5 Postprocesado (temas 3 y 5): aplicado tras cualquier modelo
 - Apertura y cierre morfológico (elimina puntos sueltos y rellena huecos por brillos).
+- **Relleno de huecos** interiores (hasta 200 px a escala 0,5): las manzanas amarillas sobreexpuestas se detectan como anillos.
 - **Etiquetado de componentes conexas (CCL)**: filtrado por área mínima y circularidad 4πA/P², porque las manzanas son aproximadamente redondas.
 - *(Para métricas a nivel de objeto)* **Watershed** con transformada de distancia, para separar manzanas que se tocan.
 

@@ -10,58 +10,71 @@ representaciones `rgb`, `color` y `gris`) y devuelve:
 - `predict`: `mascara_cruda` + postprocesado morfológico y de componentes.
 
 Los hiperparámetros se guardan en dos diccionarios: `params` (del modelo) y
-`post` (del postprocesado). `espacio_busqueda(trial)` devuelve ambos para
-Optuna (E3 y E4) y `con_params` crea un modelo nuevo con esos valores.
+`post` (del postprocesado). `espacio_busqueda(trial)` los propone para Optuna
+(E3 y E4) y `con_params` crea un modelo nuevo con esos valores.
 """
 
 from __future__ import annotations
 
-from abc import ABC, abstractmethod
 from typing import Any, Sequence
 
 import numpy as np
 
-from src.preprocesado import postprocesado as post
+from src.preprocesado import postprocesado
 from src.preprocesado.pipelines import ImagenProcesada, sugerir
 
 
-class ModeloBase(ABC):
-    nombre: str = "base"
+class ModeloBase:
+    nombre = "base"
     params_por_defecto: dict[str, Any] = {}
     rangos: dict[str, tuple] = {}
 
-    def __init__(self, params: dict[str, Any] | None = None, post_params: dict[str, Any] | None = None):
-        desconocidos = set(params or {}) - set(self.params_por_defecto)
-        if desconocidos:
-            raise KeyError(f"{self.nombre}: parámetros desconocidos {sorted(desconocidos)}")
-        self.params: dict[str, Any] = {**self.params_por_defecto, **(params or {})}
-        self.post: dict[str, Any] = {**post.PARAMS_POR_DEFECTO, **(post_params or {})}
+    def __init__(self, params: dict | None = None, post_params: dict | None = None):
+        self.params = dict(self.params_por_defecto)
+        if params is not None:
+            for clave, valor in params.items():
+                if clave not in self.params_por_defecto:
+                    raise KeyError(f"{self.nombre}: parámetro desconocido {clave}")
+                self.params[clave] = valor
+        self.post = dict(postprocesado.PARAMS_POR_DEFECTO)
+        if post_params is not None:
+            for clave, valor in post_params.items():
+                self.post[clave] = valor
 
     # --- hiperparámetros -------------------------------------------------------
     @classmethod
-    def espacio_busqueda(cls, trial: Any) -> tuple[dict[str, Any], dict[str, Any]]:
-        params = {k: sugerir(trial, f"modelo_{k}", r) for k, r in cls.rangos.items()}
-        post_params = {k: sugerir(trial, f"post_{k}", r) for k, r in post.RANGOS.items()}
+    def espacio_busqueda(cls, trial: Any) -> tuple[dict, dict]:
+        params = {}
+        for clave, rango in cls.rangos.items():
+            params[clave] = sugerir(trial, "modelo_" + clave, rango)
+        post_params = {}
+        for clave, rango in postprocesado.RANGOS.items():
+            post_params[clave] = sugerir(trial, "post_" + clave, rango)
         return params, post_params
 
-    def con_params(self, params: dict[str, Any], post_params: dict[str, Any] | None = None) -> "ModeloBase":
-        return type(self)({**self.params, **params}, {**self.post, **(post_params or {})})
+    def con_params(self, params: dict, post_params: dict | None = None) -> "ModeloBase":
+        nuevos_params = dict(self.params)
+        nuevos_params.update(params)
+        nuevo_post = dict(self.post)
+        if post_params is not None:
+            nuevo_post.update(post_params)
+        return type(self)(nuevos_params, nuevo_post)
 
     # --- entrenamiento e inferencia -------------------------------------------
     def fit(self, imagenes: Sequence[ImagenProcesada], mascaras: Sequence[np.ndarray]) -> "ModeloBase":
         """Por defecto no aprende nada (modelos no supervisados)."""
         return self
 
-    @abstractmethod
     def score_map(self, imagen: ImagenProcesada) -> np.ndarray:
         """Mapa uint8 H×W: mayor = más manzana."""
+        raise NotImplementedError
 
-    @abstractmethod
     def mascara_cruda(self, imagen: ImagenProcesada) -> np.ndarray:
         """Máscara booleana H×W antes del postprocesado."""
+        raise NotImplementedError
 
     def predict(self, imagen: ImagenProcesada) -> np.ndarray:
-        return post.postprocesar(self.mascara_cruda(imagen), **self.post)
+        return postprocesado.postprocesar(self.mascara_cruda(imagen), **self.post)
 
     def __repr__(self) -> str:
         return f"{type(self).__name__}(params={self.params}, post={self.post})"

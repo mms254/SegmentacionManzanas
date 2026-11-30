@@ -1,10 +1,12 @@
-"""M1: umbralización sobre un canal (tema 5).
+"""M1: umbralización sobre un canal.
 
 Trabaja sobre `ImagenProcesada.gris`: el gris estándar en P0–P4 y el "gris de
-manzana" en P5–P6. La manzana es la clase clara (umbral superior).
+manzana" en P5–P6. La manzana es la clase clara (por encima del umbral).
 
-Métodos (todos del tema 5):
-- "fijo": umbral global elegido a mano (o calibrado en train), `umbral_fijo`.
+Métodos:
+- "calibrado": umbral global aprendido en train, el que da el mejor F1 con los
+  píxeles de entrenamiento (único método supervisado).
+- "fijo": umbral global dado a mano, `umbral_fijo`.
 - "otsu": umbral global que maximiza la varianza entre clases (Otsu, 1979).
 - "iterativo": umbral global iterativo, T = (μ_bajo + μ_alto)/2 hasta converger.
 - "multiotsu": Otsu con tres clases; la manzana es la clase más clara.
@@ -12,8 +14,7 @@ Métodos (todos del tema 5):
 - "niblack": T = m + k·s en la ventana.
 - "sauvola": T = m·(1 + k·(s/R − 1)), R = 128 (Sauvola y Pietikäinen, 2000).
 
-`offset` desplaza el umbral global (en niveles de gris). Es un modelo no
-supervisado: no usa las máscaras para entrenar.
+`offset` desplaza el umbral (en niveles de gris).
 """
 
 from __future__ import annotations
@@ -23,10 +24,11 @@ from typing import Any
 import cv2
 import numpy as np
 
+from src.metricas.curvas import curves_from_histograms, score_histograms
 from src.modelos.base import ModeloBase
 from src.preprocesado.pipelines import ImagenProcesada
 
-METODOS = ("fijo", "otsu", "iterativo", "multiotsu", "adaptativo", "niblack", "sauvola")
+METODOS = ("calibrado", "fijo", "otsu", "iterativo", "multiotsu", "adaptativo", "niblack", "sauvola")
 
 
 def umbral_otsu(gris: np.ndarray) -> float:
@@ -34,18 +36,18 @@ def umbral_otsu(gris: np.ndarray) -> float:
     return float(umbral)
 
 
-def umbral_iterativo(gris: np.ndarray, tolerancia: float = 0.5, max_iter: int = 100) -> float:
-    hist = np.bincount(gris.ravel(), minlength=256).astype(np.float64)
+def umbral_iterativo(gris: np.ndarray, tolerancia: float = 0.5, max_iteraciones: int = 100) -> float:
+    histograma = np.bincount(gris.ravel(), minlength=256).astype(np.float64)
     niveles = np.arange(256, dtype=np.float64)
-    umbral = float((hist * niveles).sum() / hist.sum())
-    for _ in range(max_iter):
+    umbral = np.sum(histograma * niveles) / np.sum(histograma)
+    for _ in range(max_iteraciones):
         bajo = niveles <= umbral
-        n_bajo, n_alto = hist[bajo].sum(), hist[~bajo].sum()
-        if n_bajo == 0 or n_alto == 0:
+        alto = ~bajo
+        if histograma[bajo].sum() == 0 or histograma[alto].sum() == 0:
             break
-        media_baja = (hist[bajo] * niveles[bajo]).sum() / n_bajo
-        media_alta = (hist[~bajo] * niveles[~bajo]).sum() / n_alto
-        nuevo = 0.5 * (media_baja + media_alta)
+        media_baja = np.sum(histograma[bajo] * niveles[bajo]) / histograma[bajo].sum()
+        media_alta = np.sum(histograma[alto] * niveles[alto]) / histograma[alto].sum()
+        nuevo = (media_baja + media_alta) / 2
         if abs(nuevo - umbral) < tolerancia:
             return float(nuevo)
         umbral = nuevo
@@ -53,33 +55,47 @@ def umbral_iterativo(gris: np.ndarray, tolerancia: float = 0.5, max_iter: int = 
 
 
 def umbrales_multiotsu(gris: np.ndarray) -> tuple[int, int]:
-    """Dos umbrales (tres clases) que maximizan la varianza entre clases."""
-    p = np.bincount(gris.ravel(), minlength=256).astype(np.float64)
-    p /= p.sum()
+    """Dos umbrales t1 < t2 (tres clases) que maximizan la varianza entre clases.
+
+    Con las sumas acumuladas del histograma, el peso (w) y la suma de niveles (m)
+    de cada clase se obtienen restando. Maximizar la varianza entre clases
+    equivale a maximizar Σ m_i² / w_i.
+    """
+    probabilidad = np.bincount(gris.ravel(), minlength=256).astype(np.float64)
+    probabilidad = probabilidad / probabilidad.sum()
     niveles = np.arange(256, dtype=np.float64)
-    w = np.concatenate(([0.0], np.cumsum(p)))            # w[i] = P(nivel < i)
-    m = np.concatenate(([0.0], np.cumsum(p * niveles)))  # momento acumulado
-    media_total = m[-1]
-    t1, t2 = np.meshgrid(np.arange(1, 256), np.arange(1, 256), indexing="ij")
-    validos = t1 < t2
-    w0, w1, w2 = w[t1], w[t2] - w[t1], 1.0 - w[t2]
-    m0, m1, m2 = m[t1], m[t2] - m[t1], media_total - m[t2]
-    with np.errstate(divide="ignore", invalid="ignore"):
-        varianza = (
-            np.where(w0 > 0, m0**2 / w0, 0)
-            + np.where(w1 > 0, m1**2 / w1, 0)
-            + np.where(w2 > 0, m2**2 / w2, 0)
-        )
-    varianza = np.where(validos, varianza, -np.inf)
-    i, j = np.unravel_index(int(np.argmax(varianza)), varianza.shape)
-    return int(t1[i, j]), int(t2[i, j])
+    peso_acumulado = np.concatenate(([0.0], np.cumsum(probabilidad)))              # P(nivel < t)
+    suma_acumulada = np.concatenate(([0.0], np.cumsum(probabilidad * niveles)))
+
+    mejor = -1.0
+    mejores_umbrales = (1, 2)
+    for t1 in range(1, 255):
+        t2 = np.arange(t1 + 1, 256)
+        w0 = peso_acumulado[t1]
+        w1 = peso_acumulado[t2] - peso_acumulado[t1]
+        w2 = 1.0 - peso_acumulado[t2]
+        m0 = suma_acumulada[t1]
+        m1 = suma_acumulada[t2] - suma_acumulada[t1]
+        m2 = suma_acumulada[256] - suma_acumulada[t2]
+        if w0 == 0:
+            continue
+        validos = (w1 > 0) & (w2 > 0)
+        if not validos.any():
+            continue
+        criterio = m0 ** 2 / w0 + m1[validos] ** 2 / w1[validos] + m2[validos] ** 2 / w2[validos]
+        posicion = int(np.argmax(criterio))
+        if criterio[posicion] > mejor:
+            mejor = criterio[posicion]
+            mejores_umbrales = (t1, int(t2[validos][posicion]))
+    return mejores_umbrales
 
 
-def _media_y_desviacion(gris: np.ndarray, ventana: int) -> tuple[np.ndarray, np.ndarray]:
+def media_y_desviacion_local(gris: np.ndarray, ventana: int) -> tuple[np.ndarray, np.ndarray]:
     datos = gris.astype(np.float64)
     media = cv2.boxFilter(datos, -1, (ventana, ventana), borderType=cv2.BORDER_REFLECT)
-    media2 = cv2.boxFilter(datos * datos, -1, (ventana, ventana), borderType=cv2.BORDER_REFLECT)
-    return media, np.sqrt(np.maximum(media2 - media * media, 0.0))
+    media_cuadrados = cv2.boxFilter(datos * datos, -1, (ventana, ventana), borderType=cv2.BORDER_REFLECT)
+    varianza = np.maximum(media_cuadrados - media * media, 0.0)
+    return media, np.sqrt(varianza)
 
 
 class Umbralizacion(ModeloBase):
@@ -99,12 +115,33 @@ class Umbralizacion(ModeloBase):
         "umbral_fijo": ("int", 60, 250, 1),
     }
 
+    def __init__(self, params: dict | None = None, post_params: dict | None = None):
+        super().__init__(params, post_params)
+        self.umbral_calibrado = None
+
+    def fit(self, imagenes, mascaras) -> "Umbralizacion":
+        """Solo el método "calibrado" aprende: el umbral con mejor F1 en train."""
+        if self.params["metodo"] == "calibrado":
+            total_manzana = np.zeros(256, dtype=np.int64)
+            total_fondo = np.zeros(256, dtype=np.int64)
+            for imagen, mascara in zip(imagenes, mascaras):
+                histograma_manzana, histograma_fondo = score_histograms(imagen.gris, mascara)
+                total_manzana += histograma_manzana
+                total_fondo += histograma_fondo
+            # best_f1_threshold predice manzana con gris ≥ t; aquí se usa gris > umbral
+            self.umbral_calibrado = curves_from_histograms(total_manzana, total_fondo)["best_f1_threshold"] - 1
+        return self
+
     def score_map(self, imagen: ImagenProcesada) -> np.ndarray:
         return imagen.gris
 
-    def umbral(self, gris: np.ndarray) -> np.ndarray | float:
+    def umbral(self, gris: np.ndarray):
         metodo = self.params["metodo"]
         offset = float(self.params["offset"])
+        if metodo == "calibrado":
+            if self.umbral_calibrado is None:
+                raise RuntimeError("El método calibrado necesita fit() antes de predecir.")
+            return self.umbral_calibrado + offset
         if metodo == "fijo":
             return float(self.params["umbral_fijo"]) + offset
         if metodo == "otsu":
@@ -112,9 +149,13 @@ class Umbralizacion(ModeloBase):
         if metodo == "iterativo":
             return umbral_iterativo(gris) + offset
         if metodo == "multiotsu":
-            return umbrales_multiotsu(gris)[1] - 1 + offset  # clase alta: nivel ≥ t2
-        ventana = int(self.params["ventana"]) | 1
-        media, desviacion = _media_y_desviacion(gris, ventana)
+            _, umbral_alto = umbrales_multiotsu(gris)
+            return umbral_alto - 1 + offset          # clase alta: nivel ≥ t2
+
+        ventana = int(self.params["ventana"])
+        if ventana % 2 == 0:
+            ventana = ventana + 1
+        media, desviacion = media_y_desviacion_local(gris, ventana)
         k = float(self.params["k"])
         if metodo == "adaptativo":
             return media + offset
