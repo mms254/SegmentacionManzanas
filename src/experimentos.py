@@ -7,16 +7,24 @@
 | E3 | P0 | Optuna (modelo + postprocesado) |
 | E4 | preprocesado ajustable | Optuna (preprocesado + modelo + postprocesado) |
 
-En E4 Optuna elige también el preprocesado: el tipo de gris (gris de manzana,
-ponderado o retroproyección), un filtro opcional y una corrección gamma
-opcional (notebook de preprocesado).
+En E4 Optuna elige también el preprocesado: el tipo de gris (estándar en RGB,
+como P0, o gris de manzana, ponderado o retroproyección en Lab), un filtro
+opcional y una corrección gamma opcional (notebook de preprocesado). Como
+incluye la opción de E3, E4 puede llegar como mínimo a lo mismo que E3.
 
 Optuna maximiza el F1 medio de los 5 pliegues. El primer intento es siempre la
 configuración de referencia (ver `ModeloBase.intento_inicial`), para que la
-búsqueda parta de lo que ya se sabe que funciona. Tras cada pliegue informa del
-F1 acumulado y el *pruner* corta los intentos que van claramente peor que los
-anteriores. Al terminar, la mejor configuración se vuelve a evaluar con
+búsqueda parta de lo que ya se sabe que funciona. En E4 se prueba además la
+mejor configuración de E3 (gris estándar sin filtros). Tras cada pliegue informa
+del F1 acumulado y el *pruner* corta los intentos que van claramente peor que
+los anteriores. Al terminar, la mejor configuración se vuelve a evaluar con
 `validacion_cruzada` para obtener todas las métricas.
+
+Las búsquedas se guardan en resultados/modelos/optuna/<modelo>.db (SQLite, un
+estudio por experimento). Si el estudio ya existe, solo se ejecutan los
+intentos que falten hasta `n_intentos`, así que volver a ejecutar el notebook
+no repite horas de búsqueda. **Si se cambia el código de un modelo, hay que
+borrar su .db** para que la búsqueda se repita con el código nuevo.
 
 Aviso: E3 y E4 eligen los hiperparámetros con los mismos pliegues con los que
 se miden, así que su F1 es algo optimista. La medida limpia es el test externo.
@@ -29,7 +37,7 @@ import time
 import numpy as np
 import optuna
 
-from config import RANDOM_SEED
+from config import OPTUNA_DIR, RANDOM_SEED
 from src.evaluacion import ajustar, metricas_de_confusion, predecir, sumar_confusion, validacion_cruzada
 from src.metricas.pixel import confusion_counts
 from src.preprocesado.contraste import correccion_gamma
@@ -68,8 +76,12 @@ def proponer_preprocesado(trial) -> Pipeline:
         gamma = sugerir(trial, "pre_gamma__gamma", RANGOS["gamma"]["gamma"])
         pasos.append(Paso("gamma", correccion_gamma, {"gamma": gamma}))
 
-    gris = trial.suggest_categorical("pre_gris", ["manzana", "ponderado", "retroproyeccion"])
-    pipeline = Pipeline("E4", "Preprocesado elegido por Optuna", pasos, espacio_color="Lab", gris=gris)
+    gris = trial.suggest_categorical("pre_gris", ["estandar", "manzana", "ponderado", "retroproyeccion"])
+    # El gris estándar va con RGB (como P0); los demás, con Lab (como P7 y P8)
+    espacio_color = "Lab"
+    if gris == "estandar":
+        espacio_color = "RGB"
+    pipeline = Pipeline("E4", "Preprocesado elegido por Optuna", pasos, espacio_color=espacio_color, gris=gris)
     if gris == "ponderado":
         pipeline.peso_cr = sugerir(trial, "pre_ponderado__peso_cr", RANGOS_PONDERADO["peso_cr"])
     if gris == "retroproyeccion":
@@ -124,14 +136,44 @@ def crear_objetivo(clase_modelo, experimento: str, muestras: dict, pliegues):
     return objetivo
 
 
+def almacen_optuna(clase_modelo) -> str:
+    """Dirección de la base SQLite donde se guardan las búsquedas de un modelo."""
+    OPTUNA_DIR.mkdir(parents=True, exist_ok=True)
+    ruta = OPTUNA_DIR / (clase_modelo.nombre + ".db")
+    return "sqlite:///" + ruta.as_posix()
+
+
+def mejor_de_e3(clase_modelo, almacen: str) -> dict | None:
+    """Mejores parámetros de E3 si ese estudio ya existe; None si no."""
+    try:
+        estudio = optuna.load_study(study_name="E3", storage=almacen)
+    except KeyError:
+        return None
+    for intento in estudio.trials:
+        if intento.state == optuna.trial.TrialState.COMPLETE:
+            return dict(estudio.best_params)
+    return None
+
+
+def contar_intentos(estudio: optuna.Study, estado) -> int:
+    total = 0
+    for intento in estudio.trials:
+        if intento.state == estado:
+            total += 1
+    return total
+
+
 def optimizar(clase_modelo, experimento: str, muestras: dict, pliegues, n_intentos: int,
               semilla: int = RANDOM_SEED) -> optuna.Study:
-    """Búsqueda de Optuna (TPE con semilla fija y pruning por mediana)."""
+    """Búsqueda de Optuna (TPE con semilla fija y pruning por mediana), guardada en SQLite."""
+    almacen = almacen_optuna(clase_modelo)
     estudio = optuna.create_study(
         direction="maximize",
         sampler=optuna.samplers.TPESampler(seed=semilla),
         pruner=optuna.pruners.MedianPruner(n_startup_trials=5, n_warmup_steps=1),
-        study_name=f"{clase_modelo.nombre}_{experimento}",
+        study_name=experimento,
+        storage=almacen,
+        load_if_exists=True,
     )
     # Primer intento: la configuración de referencia (parámetros iniciales del modelo,
     # postprocesado por defecto y, en E4, el preprocesado base P7: gris de manzana sin filtros)
@@ -140,8 +182,23 @@ def optimizar(clase_modelo, experimento: str, muestras: dict, pliegues, n_intent
         inicial["pre_filtro"] = "ninguno"
         inicial["pre_usar_gamma"] = False
         inicial["pre_gris"] = "manzana"
-    estudio.enqueue_trial(inicial)
-    estudio.optimize(crear_objetivo(clase_modelo, experimento, muestras, pliegues), n_trials=n_intentos)
+    estudio.enqueue_trial(inicial, skip_if_exists=True)
+    # En E4 también se prueba la mejor configuración de E3 (gris estándar, sin filtros)
+    if experimento == "E4":
+        desde_e3 = mejor_de_e3(clase_modelo, almacen)
+        if desde_e3 is not None:
+            desde_e3["pre_filtro"] = "ninguno"
+            desde_e3["pre_usar_gamma"] = False
+            desde_e3["pre_gris"] = "estandar"
+            estudio.enqueue_trial(desde_e3, skip_if_exists=True)
+
+    # Solo se ejecutan los intentos que faltan; los encolados se prueban siempre
+    terminados = (contar_intentos(estudio, optuna.trial.TrialState.COMPLETE)
+                  + contar_intentos(estudio, optuna.trial.TrialState.PRUNED))
+    encolados = contar_intentos(estudio, optuna.trial.TrialState.WAITING)
+    pendientes = max(n_intentos - terminados, encolados)
+    if pendientes > 0:
+        estudio.optimize(crear_objetivo(clase_modelo, experimento, muestras, pliegues), n_trials=pendientes)
     return estudio
 
 

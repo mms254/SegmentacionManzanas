@@ -1,5 +1,11 @@
-modelo,experimento,modelo_metodo,modelo_offset,post_apertura,post_cierre,post_huecos_max,post_area_min,post_circularidad_min,pre_filtro,pre_usar_gamma,pre_gris,modelo_k,modelo_peso_gris,modelo_peso_espacial,modelo_grupos_manzana,modelo_umbral,pre_bilateral__d,pre_bilateral__sigma_color,pre_bilateral__sigma_espacio,pre_retro__bins
-m1,E3,iterativo,29.975971456494296,5,1,200,50,0.32305144490631454,,,,,,,,,,,,
-m1,E4,calibrado,0.0,3,5,200,20,0.0,ninguno,False,manzana,,,,,,,,,
-m2,E3,,,3,1,50,40,0.2251278736186909,,,,11,1.0789570506574298,0.5108785187395225,2,0.300279097817465,,,,
-m2,E4,,,5,7,150,20,0.14983530578606638,bilateral,False,retroproyeccion,7,1.0543679745904577,0.029016542014670847,1,0.3705327362277578,7,69.3560523023262,7.23175702452432,48
+modelo,experimento,modelo_metodo,modelo_offset,post_apertura,post_cierre,post_huecos_max,post_area_min,post_circularidad_min,pre_filtro,pre_mediana__k,pre_usar_gamma,pre_gris,modelo_k,modelo_peso_gris,modelo_peso_espacial,modelo_grupos_manzana,modelo_umbral,pre_gaussiano__k,pre_gaussiano__sigma,pre_retro__bins,modelo_ventana_contexto,modelo_ventana_desviacion,modelo_ventana_sobel,modelo_ventana_lbp,modelo_usar_textura,modelo_calibrar_umbral,modelo_ponderar,modelo_pixeles_por_clase,modelo_nucleo,modelo_C,modelo_gamma,modelo_arboles,modelo_profundidad,modelo_min_muestras,modelo_variables_nodo
+m1,E3,iterativo,29.975971456494296,5,1,200,50,0.32305144490631454,,,,,,,,,,,,,,,,,,,,,,,,,,,
+m1,E4,calibrado,-0.9361376357830811,3,5,200,30,0.005145396443116984,mediana,3,False,manzana,,,,,,,,,,,,,,,,,,,,,,,
+m2,E3,,,3,1,50,40,0.2251278736186909,,,,,11,1.0789570506574298,0.5108785187395225,2,0.300279097817465,,,,,,,,,,,,,,,,,,
+m2,E4,,,3,3,250,20,0.21999422869431787,gaussiano,,False,retroproyeccion,7,1.5353881843602857,0.4124188545571711,1,0.350072077356494,9,2.9163480594258937,16,,,,,,,,,,,,,,,
+m5,E3,,,5,1,50,50,0.11617934171198258,,,,,13,,,,0.6426534351078651,,,,3,3,3,5,True,False,False,100,,,,,,,
+m5,E4,,,5,1,50,50,0.11617934171198258,ninguno,,False,estandar,13,,,,0.6426534351078651,,,,3,3,3,5,True,False,False,100,,,,,,,
+m6,E3,,,1,7,250,20,0.040313806999621865,,,,,,,,,0.8384126447032892,,,,9,7,7,9,True,True,,,rbf,0.13390645054708922,0.06585199334539532,,,,
+m6,E4,,,1,7,250,20,0.040313806999621865,ninguno,,False,estandar,,,,,0.8384126447032892,,,,9,7,7,9,True,True,,,rbf,0.13390645054708922,0.06585199334539532,,,,
+m7,E3,,,1,5,250,30,0.10731299322886585,,,,,,,,,0.7189630556849667,,,,3,5,3,9,True,True,,300,,,,80,12,13,3
+m7,E4,,,1,5,250,30,0.10731299322886585,ninguno,,False,estandar,,,,,0.7189630556849667,,,,3,5,3,9,True,True,,300,,,,80,12,13,3

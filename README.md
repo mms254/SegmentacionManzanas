@@ -126,15 +126,26 @@ validación cruzada de 5 pliegues:
 | E1 | P0 (gris estándar) | por defecto |
 | E2 | P7 (gris de manzana) | por defecto |
 | E3 | P0 | Optuna (modelo + postprocesado) |
-| E4 | ajustable (gris, filtro, gamma) | Optuna (preprocesado + modelo + postprocesado) |
+| E4 | ajustable (gris estándar/manzana/ponderado/retroproyección, filtro, gamma) | Optuna (preprocesado + modelo + postprocesado) |
 
 Optuna (TPE con semilla fija y *pruning* por mediana tras cada pliegue)
 maximiza el F1 medio de los pliegues; `OPTUNA_INTENTOS` en `config.py` fija el
 número de intentos. El primer intento es siempre una configuración de
 referencia (`params_iniciales_optuna` del modelo), para que la búsqueda parta
-de algo que ya funciona. Los resultados están en el notebook
-[`experimentos/modelos.ipynb`](./experimentos/modelos.ipynb) y en
-`resultados/modelos/`.
+de algo que ya funciona; en E4 se prueba además la mejor configuración de E3,
+así que E4 no puede quedar por debajo de E3 en la búsqueda. Todos los modelos
+(M1–M7) están en un único notebook,
+[`experimentos/modelos.ipynb`](./experimentos/modelos.ipynb), y sus resultados
+en `resultados/modelos/`.
+
+**Búsquedas guardadas.** Cada búsqueda se guarda en
+`resultados/modelos/optuna/<modelo>.db` (SQLite, un estudio por experimento) y
+se versiona. Al volver a ejecutar el notebook solo se ejecutan los intentos
+que falten, así que no se repiten las ≈ 9 horas de búsqueda de KNN, SVM y
+Random Forest; con las búsquedas ya guardadas, el notebook completo tarda
+≈ 20 minutos (E1, E2 y la reevaluación de las mejores configuraciones). **Si cambias el código de un modelo, borra su
+`.db`** para que se repita su búsqueda, y haz commit solo del `.db` de tu
+modelo para no pisar los de los demás.
 
 ### Cómo añadir un modelo
 
@@ -179,28 +190,17 @@ Random Forest. Se encarga de:
   menos de F1 con un Random Forest de prueba).
 
 Cada modelo solo implementa `entrenar(x, y)` y `probabilidad(x)` con `cv2.ml`
-y añade sus parámetros con `combinar(PARAMS_COMUNES, {...})`:
+y añade sus parámetros con `combinar(PARAMS_COMUNES, {...})`. Están hechos
+M5 (`m5_knn.py`, fracción de vecinos que son manzana), M6 (`m6_svm.py`,
+sigmoide de la distancia al hiperplano) y M7 (`m7_random_forest.py`, fracción
+de árboles que votan manzana). M3 (`m3_gmm.py`) también hereda de
+`ModeloPorPixel`: ajusta una mezcla de gaussianas por clase con EM y puntúa con
+la razón de verosimilitudes. Una evaluación con validación cruzada tarda ≈ 30 s
+con la SVM, ≈ 50 s con el GMM y 2–3 min con el KNN y el Random Forest.
 
-```python
-class RandomForest(ModeloPorPixel):
-    nombre = "M7_random_forest"
-    params_por_defecto = combinar(PARAMS_COMUNES, {"arboles": 20, "profundidad": 10})
-    rangos = combinar(RANGOS_COMUNES, {"arboles": ("int", 10, 100, 10), "profundidad": ("int", 4, 20, 2)})
-
-    def entrenar(self, x, y):
-        self.bosque = cv2.ml.RTrees_create()
-        self.bosque.setMaxDepth(int(self.params["profundidad"]))
-        self.bosque.setTermCriteria((cv2.TERM_CRITERIA_MAX_ITER, int(self.params["arboles"]), 0))
-        self.bosque.train(x, cv2.ml.ROW_SAMPLE, y)
-
-    def probabilidad(self, x):
-        _, votos = self.bosque.predict(x, flags=cv2.ml.DTREES_PREDICT_SUM)
-        return np.clip(votos.ravel() / int(self.params["arboles"]), 0, 1)
-```
-
-Un Random Forest de prueba así (20 árboles, profundidad 10) da F1 ≈ 0,75 en E1
-y ≈ 0,73 en E2, frente a 0,674 del mejor M1, y tarda ≈ 60 s por evaluación con
-validación cruzada. Es orientativo: el M7 definitivo puede ser distinto.
+M4 (`m4_meanshift.py`) es, como M2, un modelo por imagen: segmenta cada imagen
+con `cv2.pyrMeanShiftFiltering`, puntúa cada región con su gris medio y
+umbraliza (umbral calibrado en train, Otsu o fijo). Una evaluación tarda ≈ 40 s.
 
 Nota: `cv2.ml` no está en OpenCV 5, por eso `requirements.txt` fija
 `opencv-python<5`. Si tu entorno tiene la 5, reinstala con

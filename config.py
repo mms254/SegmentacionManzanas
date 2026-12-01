@@ -19,3 +19,5 @@ PREPROCESADO_OUTPUT_DIR = PROJECT_ROOT / "resultados" / "preprocesado"
 MODELOS_OUTPUT_DIR = PROJECT_ROOT / "resultados" / "modelos"
 # Intentos de Optuna por modelo y experimento (E3 y E4)
 OPTUNA_INTENTOS = 40
+# Búsquedas de Optuna guardadas (una base SQLite por modelo): al volver a ejecutar se reanudan
+OPTUNA_DIR = MODELOS_OUTPUT_DIR / "optuna"

@@ -114,5 +114,8 @@ class RandomForest(ModeloPorPixel):
             raise RuntimeError(f"{self.nombre}: crea el modelo con importancia=True.")
         valores = self.bosque.getVarImportance().ravel()
         nombres = self.extractor.nombres()
-        pares = sorted(zip(nombres, valores), key=lambda par: -par[1])
-        return {nombre: float(valor) for nombre, valor in pares}
+        orden = np.argsort(valores)[::-1]
+        importancia = {}
+        for posicion in orden:
+            importancia[nombres[posicion]] = float(valores[posicion])
+        return importancia
