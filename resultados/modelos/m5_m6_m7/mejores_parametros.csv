@@ -1,0 +1,7 @@
+modelo,experimento,modelo_ventana_contexto,modelo_ventana_desviacion,modelo_ventana_sobel,modelo_ventana_lbp,modelo_usar_textura,modelo_calibrar_umbral,modelo_umbral,modelo_k,modelo_ponderar,modelo_pixeles_por_clase,post_apertura,post_cierre,post_huecos_max,post_area_min,post_circularidad_min,pre_filtro,pre_usar_gamma,pre_gris,modelo_nucleo,modelo_C,modelo_gamma,modelo_arboles,modelo_profundidad,modelo_min_muestras,modelo_variables_nodo,pre_retro__bins
+m5,E3,3,3,3,5,True,False,0.6426534351078651,13,False,100,5,1,50,50,0.11617934171198258,,,,,,,,,,,
+m5,E4,7,5,3,9,True,True,0.4646351932096795,47,False,100,1,7,300,10,0.06754286681044903,ninguno,False,manzana,,,,,,,,
+m6,E3,9,7,7,9,True,True,0.8384126447032892,,,,1,7,250,20,0.040313806999621865,,,,rbf,0.13390645054708922,0.06585199334539532,,,,,
+m6,E4,7,3,5,9,True,True,0.36413649564007877,,,,5,5,200,50,0.02683494311595132,ninguno,False,manzana,rbf,1.6155639318918937,0.7792092866095051,,,,,
+m7,E3,3,5,3,9,True,True,0.7189630556849667,,,300,1,5,250,30,0.10731299322886585,,,,,,,80,12,13,3,
+m7,E4,9,3,3,13,True,True,0.5079292914395523,,,200,3,3,300,20,0.011813567064985486,ninguno,False,retroproyeccion,,,,80,12,11,4,48
