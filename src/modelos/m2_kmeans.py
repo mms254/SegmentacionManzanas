@@ -23,10 +23,6 @@ fondo y 0,5 en la frontera, así que `umbral` = 0,5 equivale a asignar cada
 píxel a su centroide más cercano.
 """
 
-from __future__ import annotations
-
-from typing import Any
-
 import cv2
 import numpy as np
 
@@ -36,7 +32,7 @@ from src.modelos.base import ModeloBase
 
 class KMeans(ModeloBase):
     nombre = "M2_kmeans"
-    params_por_defecto: dict[str, Any] = {
+    params_por_defecto = {
         "k": 8,                 # con ≈ 4 % de manzana hacen falta bastantes grupos (ver el notebook de modelos)
         "peso_gris": 1.0,
         "peso_espacial": 0.0,
@@ -53,12 +49,7 @@ class KMeans(ModeloBase):
         "umbral": ("float", 0.3, 0.9, False),
     }
 
-    def __init__(self, params: dict | None = None, post_params: dict | None = None):
-        super().__init__(params, post_params)
-        self.ultima_imagen = None
-        self.ultimo_mapa = None
-
-    def caracteristicas(self, imagen) -> np.ndarray:
+    def caracteristicas(self, imagen):
         """Una fila por píxel: color (3), gris ponderado y, si procede, posición ponderada."""
         alto, ancho = imagen.gris.shape
         columnas = [imagen.color.reshape(-1, 3).astype(np.float32)]
@@ -73,7 +64,7 @@ class KMeans(ModeloBase):
             columnas.append((cols.reshape(-1, 1) * escala * peso_espacial).astype(np.float32))
         return np.hstack(columnas)
 
-    def agrupar(self, x: np.ndarray) -> np.ndarray:
+    def agrupar(self, x):
         """Centroides de K-means calculados con una muestra de píxeles."""
         generador = np.random.default_rng(RANDOM_SEED)
         tamano = min(int(self.params["muestra_kmeans"]), len(x))
@@ -84,10 +75,7 @@ class KMeans(ModeloBase):
                                       int(self.params["intentos"]), cv2.KMEANS_PP_CENTERS)
         return centroides
 
-    def score_map(self, imagen) -> np.ndarray:
-        # predict y la evaluación piden el mapa de la misma imagen: se guarda el último
-        if imagen is self.ultima_imagen:
-            return self.ultimo_mapa
+    def score_map(self, imagen):
         alto, ancho = imagen.gris.shape
         x = self.caracteristicas(imagen)
         centroides = self.agrupar(x)
@@ -117,10 +105,7 @@ class KMeans(ModeloBase):
         suma = distancia_manzana + distancia_fondo
         suma[suma == 0] = 1.0
         puntuacion = distancia_fondo / suma
-        mapa = np.clip(np.round(puntuacion * 255.0), 0, 255).astype(np.uint8).reshape(alto, ancho)
-        self.ultima_imagen = imagen
-        self.ultimo_mapa = mapa
-        return mapa
+        return np.clip(np.round(puntuacion * 255.0), 0, 255).astype(np.uint8).reshape(alto, ancho)
 
-    def mascara_cruda(self, imagen) -> np.ndarray:
-        return self.score_map(imagen) >= float(self.params["umbral"]) * 255.0
+    def mascara_cruda(self, mapa):
+        return mapa >= float(self.params["umbral"]) * 255.0

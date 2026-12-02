@@ -26,8 +26,8 @@ no depender de ese detalle, tras entrenar se comprueba con las propias
 muestras de entrenamiento qué signo corresponde a «manzana» y se guarda en
 `self.signo`.
 
-Hiperparámetros (ESQUEMA_PROYECTO.md, M6)
------------------------------------------
+Hiperparámetros
+---------------
 - `nucleo`: "rbf" o "lineal". Con "lineal", `gamma` no se usa y Optuna no lo
   propone (ver `espacio_busqueda`).
 - `C`, `gamma`: escala logarítmica.
@@ -43,14 +43,10 @@ usan 100 píxeles por clase y por imagen (≈ 16 000 muestras con 80 imágenes) 
 `paso_prediccion` = 3.
 """
 
-from __future__ import annotations
-
-from typing import Any
-
 import cv2
 import numpy as np
 
-from src.modelos.por_pixel import PARAMS_COMUNES, RANGOS_COMUNES, ModeloPorPixel, combinar
+from src.modelos.por_pixel import PARAMS_COMUNES, RANGOS_COMUNES, ModeloPorPixel
 from src.preprocesado import postprocesado
 from src.preprocesado.pipelines import sugerir
 
@@ -59,32 +55,38 @@ TAMANO_BLOQUE = 20000        # píxeles que se puntúan a la vez
 MUESTRA_SIGNO = 4000         # muestras de entrenamiento para comprobar el signo
 
 
+PARAMS = dict(PARAMS_COMUNES)
+PARAMS.update({
+    "nucleo": "rbf",
+    "C": 1.0,
+    "gamma": 0.1,
+    "pixeles_por_clase": 100,
+    "paso_prediccion": 3,
+})
+RANGOS = dict(RANGOS_COMUNES)
+RANGOS.update({
+    "nucleo": ("cat", NUCLEOS),
+    "C": ("float", 0.1, 100.0, True),
+    "gamma": ("float", 0.01, 1.0, True),
+})
+
+
 class SVM(ModeloPorPixel):
     nombre = "M6_svm"
-    params_por_defecto = combinar(PARAMS_COMUNES, {
-        "nucleo": "rbf",
-        "C": 1.0,
-        "gamma": 0.1,
-        "pixeles_por_clase": 100,
-        "paso_prediccion": 3,
-    })
-    rangos = combinar(RANGOS_COMUNES, {
-        "nucleo": ("cat", NUCLEOS),
-        "C": ("float", 0.1, 100.0, True),
-        "gamma": ("float", 0.01, 1.0, True),
-    })
+    params_por_defecto = PARAMS
+    rangos = RANGOS
 
-    def __init__(self, params: dict | None = None, post_params: dict | None = None):
+    def __init__(self, params=None, post_params=None):
         super().__init__(params, post_params)
         self.svm = None
         self.signo = 1.0
 
     @classmethod
-    def espacio_busqueda(cls, trial: Any) -> tuple[dict, dict]:
+    def espacio_busqueda(cls, trial):
         """Búsqueda condicional: con el núcleo lineal no se propone `gamma`."""
         params = {}
         for clave, rango in cls.rangos.items():
-            if clave == "gamma" and params.get("nucleo") == "lineal":
+            if clave == "gamma" and params["nucleo"] == "lineal":
                 continue
             params[clave] = sugerir(trial, "modelo_" + clave, rango)
         post_params = {}
@@ -92,7 +94,7 @@ class SVM(ModeloPorPixel):
             post_params[clave] = sugerir(trial, "post_" + clave, rango)
         return params, post_params
 
-    def entrenar(self, x: np.ndarray, y: np.ndarray) -> None:
+    def entrenar(self, x, y):
         x = np.ascontiguousarray(x, dtype=np.float32)
         y = y.astype(np.int32)
         self.svm = cv2.ml.SVM_create()
@@ -116,7 +118,7 @@ class SVM(ModeloPorPixel):
         else:
             self.signo = -1.0
 
-    def distancia(self, x: np.ndarray) -> np.ndarray:
+    def distancia(self, x):
         """Distancia con signo al hiperplano (positiva = manzana)."""
         resultado = np.empty(len(x), dtype=np.float32)
         for inicio in range(0, len(x), TAMANO_BLOQUE):
@@ -125,7 +127,7 @@ class SVM(ModeloPorPixel):
             resultado[inicio:inicio + len(bloque)] = self.signo * crudo.ravel()
         return resultado
 
-    def probabilidad(self, x: np.ndarray) -> np.ndarray:
+    def probabilidad(self, x):
         if self.svm is None:
             raise RuntimeError(f"{self.nombre}: llama a fit() antes de predecir.")
         distancia = np.clip(self.distancia(x), -30.0, 30.0)

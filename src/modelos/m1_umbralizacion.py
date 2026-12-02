@@ -17,27 +17,23 @@ Métodos:
 `offset` desplaza el umbral (en niveles de gris).
 """
 
-from __future__ import annotations
-
-from typing import Any
-
 import cv2
 import numpy as np
 
-from src.metricas.curvas import curves_from_histograms, score_histograms
+from src.metricas.curvas import curvas_desde_histogramas, histogramas_puntuacion
 from src.modelos.base import ModeloBase
 from src.preprocesado import postprocesado
-from src.preprocesado.pipelines import ImagenProcesada, sugerir
+from src.preprocesado.pipelines import sugerir
 
 METODOS = ("calibrado", "fijo", "otsu", "iterativo", "multiotsu", "adaptativo", "niblack", "sauvola")
 
 
-def umbral_otsu(gris: np.ndarray) -> float:
+def umbral_otsu(gris):
     umbral, _ = cv2.threshold(gris, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     return float(umbral)
 
 
-def umbral_iterativo(gris: np.ndarray, tolerancia: float = 0.5, max_iteraciones: int = 100) -> float:
+def umbral_iterativo(gris, tolerancia=0.5, max_iteraciones=100):
     histograma = np.bincount(gris.ravel(), minlength=256).astype(np.float64)
     niveles = np.arange(256, dtype=np.float64)
     umbral = np.sum(histograma * niveles) / np.sum(histograma)
@@ -55,7 +51,7 @@ def umbral_iterativo(gris: np.ndarray, tolerancia: float = 0.5, max_iteraciones:
     return float(umbral)
 
 
-def umbrales_multiotsu(gris: np.ndarray) -> tuple[int, int]:
+def umbrales_multiotsu(gris):
     """Dos umbrales t1 < t2 (tres clases) que maximizan la varianza entre clases.
 
     Con las sumas acumuladas del histograma, el peso (w) y la suma de niveles (m)
@@ -91,7 +87,7 @@ def umbrales_multiotsu(gris: np.ndarray) -> tuple[int, int]:
     return mejores_umbrales
 
 
-def media_y_desviacion_local(gris: np.ndarray, ventana: int) -> tuple[np.ndarray, np.ndarray]:
+def media_y_desviacion_local(gris, ventana):
     datos = gris.astype(np.float64)
     media = cv2.boxFilter(datos, -1, (ventana, ventana), borderType=cv2.BORDER_REFLECT)
     media_cuadrados = cv2.boxFilter(datos * datos, -1, (ventana, ventana), borderType=cv2.BORDER_REFLECT)
@@ -101,7 +97,7 @@ def media_y_desviacion_local(gris: np.ndarray, ventana: int) -> tuple[np.ndarray
 
 class Umbralizacion(ModeloBase):
     nombre = "M1_umbralizacion"
-    params_por_defecto: dict[str, Any] = {
+    params_por_defecto = {
         "metodo": "otsu",
         "offset": 0.0,
         "ventana": 51,
@@ -118,12 +114,12 @@ class Umbralizacion(ModeloBase):
         "umbral_fijo": ("int", 60, 250, 1),
     }
 
-    def __init__(self, params: dict | None = None, post_params: dict | None = None):
+    def __init__(self, params=None, post_params=None):
         super().__init__(params, post_params)
         self.umbral_calibrado = None
 
     @classmethod
-    def espacio_busqueda(cls, trial) -> tuple[dict, dict]:
+    def espacio_busqueda(cls, trial):
         """Búsqueda condicional: cada método solo propone los parámetros que usa.
 
         Así Optuna no gasta intentos variando parámetros que no influyen (por
@@ -142,23 +138,24 @@ class Umbralizacion(ModeloBase):
             post_params[clave] = sugerir(trial, "post_" + clave, rango)
         return params, post_params
 
-    def fit(self, imagenes, mascaras) -> "Umbralizacion":
+    def fit(self, imagenes, mascaras):
         """Solo el método "calibrado" aprende: el umbral con mejor F1 en train."""
         if self.params["metodo"] == "calibrado":
             total_manzana = np.zeros(256, dtype=np.int64)
             total_fondo = np.zeros(256, dtype=np.int64)
             for imagen, mascara in zip(imagenes, mascaras):
-                histograma_manzana, histograma_fondo = score_histograms(imagen.gris, mascara)
+                histograma_manzana, histograma_fondo = histogramas_puntuacion(imagen.gris, mascara)
                 total_manzana += histograma_manzana
                 total_fondo += histograma_fondo
-            # best_f1_threshold predice manzana con gris ≥ t; aquí se usa gris > umbral
-            self.umbral_calibrado = curves_from_histograms(total_manzana, total_fondo)["best_f1_threshold"] - 1
+            # umbral_mejor_f1 predice manzana con gris ≥ t; aquí se usa gris > umbral
+            self.umbral_calibrado = curvas_desde_histogramas(total_manzana, total_fondo)["umbral_mejor_f1"] - 1
         return self
 
-    def score_map(self, imagen: ImagenProcesada) -> np.ndarray:
+    def score_map(self, imagen):
+        # La puntuación es el propio gris
         return imagen.gris
 
-    def umbral(self, gris: np.ndarray):
+    def umbral(self, gris):
         metodo = self.params["metodo"]
         offset = float(self.params["offset"])
         if metodo == "calibrado":
@@ -188,6 +185,5 @@ class Umbralizacion(ModeloBase):
             return media * (1.0 + k * (desviacion / 128.0 - 1.0)) + offset
         raise ValueError(f"Método de umbralización desconocido: {metodo}")
 
-    def mascara_cruda(self, imagen: ImagenProcesada) -> np.ndarray:
-        gris = imagen.gris
-        return gris.astype(np.float64) > self.umbral(gris)
+    def mascara_cruda(self, mapa):
+        return mapa.astype(np.float64) > self.umbral(mapa)

@@ -1,35 +1,23 @@
-"""Configuraciones de preprocesado P0…P6 (ESQUEMA_PROYECTO.md, §3.4).
+"""Configuraciones de preprocesado P0…P8.
 
 Una configuración es una cadena de pasos `imagen RGB → imagen RGB` (filtros y
-contraste) seguida de dos representaciones que consumen los modelos:
+contraste) seguida de dos representaciones que usan los modelos:
 
-- `color`: la imagen en el espacio de color de la configuración (RGB en P0–P4,
-  Lab en P5–P6), para los modelos que trabajan con vectores de color.
+- `color`: la imagen en el espacio de color de la configuración (RGB o Lab),
+  para los modelos que trabajan con vectores de color.
 - `gris`: un único canal uint8 para los modelos de un canal (umbralización).
-  En P0–P4 es el gris estándar; en P5 el "gris de manzana" (Cr + 255 − Cb)/2
-  y en P6 la retroproyección del histograma Cr–Cb aprendida en train
-  (EDA, sección 6). El tipo "ponderado", peso·Cr + (1 − peso)·(255 − Cb),
-  generaliza el gris de manzana (peso = 0,5) para que Optuna ajuste el peso.
-
-Los parámetros de cada paso se nombran `paso__parametro` (p. ej.
-`bilateral__d`). En E2 se usan los valores por defecto; en E4 Optuna propone
-otros con `espacio_busqueda(trial)` y se aplican con `con_params(...)`.
+  Puede ser el gris estándar, el "gris de manzana" (Cr + 255 − Cb)/2, el gris
+  ponderado peso·Cr + (1 − peso)·(255 − Cb) o la retroproyección del
+  histograma Cr–Cb aprendida en train (EDA, sección 6).
 """
 
-from __future__ import annotations
-
-import copy
-from dataclasses import dataclass
-from typing import Any, Callable, Sequence
-
 import cv2
-import numpy as np
 
-from src.preprocesado.color import HistogramBackprojection, gray_cr_minus_cb, gray_standard
+from src.preprocesado.color import Retroproyeccion, gris_estandar, gris_manzana, gris_ponderado
 from src.preprocesado.contraste import clahe
 from src.preprocesado.filtros import filtro_bilateral, filtro_gaussiano, filtro_media, filtro_mediana
 
-# Rangos de búsqueda para Optuna (E4), por nombre de paso. Las ventanas están en
+# Rangos de búsqueda de Optuna (E4), por nombre de paso. Las ventanas están en
 # píxeles a la escala de trabajo (0,5), donde una manzana tiene r ≈ 6 px: por eso
 # no se pasa de 7–9 px, o el filtro mezclaría la manzana con las hojas.
 # Formato: ("int", mínimo, máximo, paso) | ("float", mínimo, máximo, logarítmico) | ("cat", opciones)
@@ -56,7 +44,7 @@ CONVERSIONES = {
 }
 
 
-def sugerir(trial: Any, nombre: str, rango: tuple) -> Any:
+def sugerir(trial, nombre, rango):
     """Pide a Optuna un valor dentro de `rango`."""
     tipo = rango[0]
     if tipo == "int":
@@ -69,24 +57,26 @@ def sugerir(trial: Any, nombre: str, rango: tuple) -> Any:
 
 
 class Paso:
-    """Un paso de la cadena: una función y sus parámetros."""
+    """Un paso de la cadena: un nombre, una función y sus parámetros."""
 
-    def __init__(self, nombre: str, funcion: Callable[..., np.ndarray], params: dict | None = None):
+    def __init__(self, nombre, funcion, params=None):
         self.nombre = nombre
         self.funcion = funcion
         if params is None:
             params = {}
         self.params = params
 
-    def aplicar(self, imagen: np.ndarray) -> np.ndarray:
+    def aplicar(self, imagen):
         return self.funcion(imagen, **self.params)
 
 
-@dataclass
 class ImagenProcesada:
-    rgb: np.ndarray      # uint8 H×W×3, tras filtros y contraste
-    color: np.ndarray    # uint8 H×W×3 en el espacio de color de la configuración
-    gris: np.ndarray     # uint8 H×W, mayor = más manzana (salvo el gris estándar)
+    """Lo que reciben los modelos: la imagen filtrada (`rgb`), en su espacio de color (`color`) y su `gris`."""
+
+    def __init__(self, rgb, color, gris):
+        self.rgb = rgb
+        self.color = color
+        self.gris = gris
 
 
 class Pipeline:
@@ -96,16 +86,7 @@ class Pipeline:
     La retroproyección se aprende con `fit` sobre las imágenes de train.
     """
 
-    def __init__(
-        self,
-        id: str,
-        descripcion: str,
-        pasos: list[Paso] | None = None,
-        espacio_color: str = "RGB",
-        gris: str = "estandar",
-        bins: int = 32,
-        peso_cr: float = 0.5,
-    ):
+    def __init__(self, id, descripcion, pasos=None, espacio_color="RGB", gris="estandar", bins=32, peso_cr=0.5):
         if pasos is None:
             pasos = []
         self.id = id
@@ -117,75 +98,22 @@ class Pipeline:
         self.peso_cr = peso_cr
         self.retroproyeccion = None
 
-    # --- parámetros -----------------------------------------------------------
-    def params(self) -> dict[str, Any]:
-        valores = {}
-        for paso in self.pasos:
-            for parametro, valor in paso.params.items():
-                valores[paso.nombre + "__" + parametro] = valor
-        if self.gris == "retroproyeccion":
-            valores["retro__bins"] = self.bins
-        if self.gris == "ponderado":
-            valores["ponderado__peso_cr"] = self.peso_cr
-        return valores
-
-    def con_params(self, valores: dict[str, Any]) -> "Pipeline":
-        """Copia de la configuración con algunos parámetros cambiados."""
-        nueva = copy.deepcopy(self)
-        nueva.retroproyeccion = None
-        for clave, valor in valores.items():
-            nombre_paso, parametro = clave.split("__")
-            if nombre_paso == "retro" and nueva.gris == "retroproyeccion":
-                nueva.bins = int(valor)
-                continue
-            if nombre_paso == "ponderado" and nueva.gris == "ponderado":
-                nueva.peso_cr = float(valor)
-                continue
-            encontrado = False
-            for paso in nueva.pasos:
-                if paso.nombre == nombre_paso and parametro in paso.params:
-                    paso.params[parametro] = valor
-                    encontrado = True
-            if not encontrado:
-                raise KeyError(f"Parámetro desconocido en {self.id}: {clave}")
-        return nueva
-
-    def espacio_busqueda(self, trial: Any, prefijo: str = "pre") -> dict[str, Any]:
-        """Propone valores para todos los parámetros con rango definido (E4)."""
-        valores = {}
-        for paso in self.pasos:
-            if paso.nombre not in RANGOS:
-                continue
-            for parametro, rango in RANGOS[paso.nombre].items():
-                clave = paso.nombre + "__" + parametro
-                valores[clave] = sugerir(trial, prefijo + "_" + clave, rango)
-        if self.gris == "retroproyeccion":
-            for parametro, rango in RANGOS_RETROPROYECCION.items():
-                clave = "retro__" + parametro
-                valores[clave] = sugerir(trial, prefijo + "_" + clave, rango)
-        if self.gris == "ponderado":
-            for parametro, rango in RANGOS_PONDERADO.items():
-                clave = "ponderado__" + parametro
-                valores[clave] = sugerir(trial, prefijo + "_" + clave, rango)
-        return valores
-
-    # --- aplicación -----------------------------------------------------------
-    def filtrar(self, imagen_rgb: np.ndarray) -> np.ndarray:
+    def filtrar(self, imagen_rgb):
         for paso in self.pasos:
             imagen_rgb = paso.aplicar(imagen_rgb)
         return imagen_rgb
 
-    def fit(self, imagenes_rgb: Sequence[np.ndarray], mascaras: Sequence[np.ndarray]) -> "Pipeline":
-        """Aprende la retroproyección (P6) con las imágenes de train ya filtradas."""
+    def fit(self, imagenes_rgb, mascaras):
+        """Aprende la retroproyección con las imágenes de train ya filtradas."""
         if self.gris == "retroproyeccion":
             filtradas = []
             for imagen in imagenes_rgb:
                 filtradas.append(self.filtrar(imagen))
-            self.retroproyeccion = HistogramBackprojection("YCrCb", (1, 2), self.bins)
+            self.retroproyeccion = Retroproyeccion("YCrCb", (1, 2), self.bins)
             self.retroproyeccion.fit(filtradas, mascaras)
         return self
 
-    def aplicar(self, imagen_rgb: np.ndarray) -> ImagenProcesada:
+    def aplicar(self, imagen_rgb):
         rgb = self.filtrar(imagen_rgb)
         conversion = CONVERSIONES[self.espacio_color]
         if conversion is None:
@@ -194,34 +122,31 @@ class Pipeline:
             color = cv2.cvtColor(rgb, conversion)
 
         if self.gris == "estandar":
-            gris = gray_standard(rgb)
+            gris = gris_estandar(rgb)
         elif self.gris == "manzana":
-            gris = gray_cr_minus_cb(rgb)
+            gris = gris_manzana(rgb)
         elif self.gris == "ponderado":
-            ycrcb = cv2.cvtColor(rgb, cv2.COLOR_RGB2YCrCb).astype(np.float64)
-            combinacion = self.peso_cr * ycrcb[:, :, 1] + (1.0 - self.peso_cr) * (255.0 - ycrcb[:, :, 2])
-            gris = np.clip(np.round(combinacion), 0, 255).astype(np.uint8)
+            gris = gris_ponderado(rgb, self.peso_cr)
         elif self.gris == "retroproyeccion":
             if self.retroproyeccion is None:
                 raise RuntimeError(f"{self.id}: llama a fit() antes de aplicar().")
             gris = self.retroproyeccion.transform(rgb)
         else:
             raise ValueError(f"Tipo de gris desconocido: {self.gris}")
-        return ImagenProcesada(rgb=rgb, color=color, gris=gris)
+        return ImagenProcesada(rgb, color, gris)
 
 
-# --- configuraciones con sus parámetros por defecto ------------------------------
-def paso_bilateral() -> Paso:
+# --- Configuraciones con sus parámetros por defecto ------------------------------
+def paso_bilateral():
     return Paso("bilateral", filtro_bilateral, {"d": 7, "sigma_color": 40.0, "sigma_espacio": 5.0})
 
 
-def paso_clahe() -> Paso:
+def paso_clahe():
     return Paso("clahe", clahe, {"limite": 2.0, "rejilla": 8})
 
 
-def configuraciones() -> dict[str, Pipeline]:
-    """Configuraciones con parámetros por defecto: P0–P6 para la ablación (§6.1)
-    y P7–P8, las configuraciones base de los modelos."""
+def configuraciones():
+    """P0–P6 para la ablación del notebook de preprocesado y P7–P8, las bases de los modelos."""
     todas = {}
     todas["P0"] = Pipeline("P0", "Sin preprocesado (gris estándar)")
     todas["P1"] = Pipeline("P1", "Gaussiano", [Paso("gaussiano", filtro_gaussiano, {"k": 5, "sigma": 1.0})])
@@ -232,14 +157,14 @@ def configuraciones() -> dict[str, Pipeline]:
                            [paso_bilateral(), paso_clahe()], espacio_color="Lab", gris="manzana")
     todas["P6"] = Pipeline("P6", "Bilateral + CLAHE + Lab + retroproyección Cr–Cb",
                            [paso_bilateral(), paso_clahe()], espacio_color="Lab", gris="retroproyeccion")
-    # Configuraciones base para los modelos: solo la transformación de color, sin filtros
-    # ni CLAHE, que no aportan nada sobre el gris de manzana (notebook de preprocesado, §4)
+    # Bases para los modelos: solo la transformación de color, sin filtros ni CLAHE,
+    # que no aportan nada sobre el gris de manzana (notebook de preprocesado, §4)
     todas["P7"] = Pipeline("P7", "Lab + gris de manzana, sin filtros", espacio_color="Lab", gris="manzana")
     todas["P8"] = Pipeline("P8", "Lab + retroproyección Cr–Cb, sin filtros", espacio_color="Lab", gris="retroproyeccion")
     return todas
 
 
-def filtros_robustez() -> dict[str, list[Paso]]:
+def filtros_robustez():
     """Filtros sueltos, con parámetros por defecto, para el experimento de robustez al ruido."""
     filtros = {}
     filtros["ninguno"] = []
@@ -248,4 +173,3 @@ def filtros_robustez() -> dict[str, list[Paso]]:
     filtros["mediana"] = [Paso("mediana", filtro_mediana, {"k": 3})]
     filtros["bilateral"] = [paso_bilateral()]
     return filtros
-

@@ -10,18 +10,17 @@
    respecto a un disco digital por debajo de `circularidad_min`: hierbas y
    tallos iluminados, alargados e irregulares).
 
-`separar_manzanas` (watershed sobre la transformada de distancia) se usará
-para las métricas por objeto: ~17 % de las manzanas están fusionadas (EDA §8).
+`separar_manzanas` (watershed sobre la transformada de distancia) separa las
+manzanas que se tocan, para las métricas por objeto: ≈ 17 % de las manzanas
+están fusionadas (EDA §8).
 
 Los tamaños están en píxeles a la escala de trabajo (0,5), donde r ≈ 6 px.
 """
 
-from __future__ import annotations
-
 import cv2
 import numpy as np
 
-from src.metricas.objeto import component_stats
+from src.metricas.objeto import medidas_componentes
 
 PARAMS_POR_DEFECTO = {
     "apertura": 3,
@@ -40,20 +39,20 @@ RANGOS = {
 }
 
 
-def elemento_eliptico(k: int) -> np.ndarray:
+def elemento_eliptico(k):
     return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(k), int(k)))
 
 
-def filtrar_componentes(mascara: np.ndarray, area_min: int = 0, circularidad_min: float = 0.0) -> np.ndarray:
+def filtrar_componentes(mascara, area_min=0, circularidad_min=0.0):
     """Conserva las componentes con área ≥ area_min y circularidad normalizada ≥ circularidad_min."""
-    mascara_u8 = np.asarray(mascara, dtype=bool).astype(np.uint8)
-    numero, etiquetas, estadisticas, _ = cv2.connectedComponentsWithStats(mascara_u8, connectivity=8)
+    mascara = np.asarray(mascara, dtype=bool).astype(np.uint8)
+    _, etiquetas, estadisticas, _ = cv2.connectedComponentsWithStats(mascara, connectivity=8)
     conservar = estadisticas[:, cv2.CC_STAT_AREA] >= area_min
     conservar[0] = False   # la etiqueta 0 es el fondo
 
     if circularidad_min > 0:
-        # component_stats etiqueta igual (8-vecindad), así que la fila k es la etiqueta k + 1
-        formas = component_stats(mascara_u8)
+        # medidas_componentes etiqueta igual (8-vecindad), así que la fila k es la etiqueta k + 1
+        formas = medidas_componentes(mascara)
         for k in range(len(formas)):
             circularidad = formas[k]["circularidad_norm"]
             if not np.isfinite(circularidad) or circularidad < circularidad_min:
@@ -61,31 +60,25 @@ def filtrar_componentes(mascara: np.ndarray, area_min: int = 0, circularidad_min
     return conservar[etiquetas]
 
 
-def rellenar_huecos(mascara: np.ndarray, area_max: int) -> np.ndarray:
+def rellenar_huecos(mascara, area_max):
     """Rellena los huecos interiores (zonas de fondo rodeadas de máscara) de hasta `area_max` píxeles.
 
     Los huecos son las componentes del fondo que no tocan el borde de la imagen.
     El fondo se etiqueta con 4-vecindad, la complementaria de la 8-vecindad de la máscara.
     """
-    mascara_bool = np.asarray(mascara, dtype=bool)
-    fondo = (~mascara_bool).astype(np.uint8)
-    numero, etiquetas, estadisticas, _ = cv2.connectedComponentsWithStats(fondo, connectivity=4)
+    mascara = np.asarray(mascara, dtype=bool)
+    fondo = (~mascara).astype(np.uint8)
+    _, etiquetas, estadisticas, _ = cv2.connectedComponentsWithStats(fondo, connectivity=4)
     es_hueco = estadisticas[:, cv2.CC_STAT_AREA] <= area_max
     es_hueco[0] = False   # etiqueta 0: los píxeles de la máscara
     # Las componentes que tocan el borde no son huecos
-    for borde in (etiquetas[0, :], etiquetas[-1, :], etiquetas[:, 0], etiquetas[:, -1]):
+    bordes = [etiquetas[0, :], etiquetas[-1, :], etiquetas[:, 0], etiquetas[:, -1]]
+    for borde in bordes:
         es_hueco[np.unique(borde)] = False
-    return mascara_bool | es_hueco[etiquetas]
+    return mascara | es_hueco[etiquetas]
 
 
-def postprocesar(
-    mascara: np.ndarray,
-    apertura: int = 3,
-    cierre: int = 5,
-    huecos_max: int = 200,
-    area_min: int = 20,
-    circularidad_min: float = 0.0,
-) -> np.ndarray:
+def postprocesar(mascara, apertura=3, cierre=5, huecos_max=200, area_min=20, circularidad_min=0.0):
     resultado = np.asarray(mascara, dtype=bool).astype(np.uint8)
     if apertura > 1:
         resultado = cv2.morphologyEx(resultado, cv2.MORPH_OPEN, elemento_eliptico(apertura))
@@ -96,7 +89,7 @@ def postprocesar(
     return filtrar_componentes(resultado, area_min, circularidad_min)
 
 
-def separar_manzanas(mascara: np.ndarray, fraccion_nucleo: float = 0.5) -> np.ndarray:
+def separar_manzanas(mascara, fraccion_nucleo=0.5):
     """Watershed sobre la transformada de distancia: etiqueta cada manzana.
 
     En cada componente, los núcleos son los píxeles cuya distancia al fondo es al
@@ -104,23 +97,23 @@ def separar_manzanas(mascara: np.ndarray, fraccion_nucleo: float = 0.5) -> np.nd
     es una semilla y el watershed reparte el resto de píxeles. Devuelve una
     imagen de etiquetas int32 (0 = fondo).
     """
-    mascara_u8 = np.asarray(mascara, dtype=bool).astype(np.uint8)
-    if not mascara_u8.any():
-        return np.zeros(mascara_u8.shape, dtype=np.int32)
-    distancia = cv2.distanceTransform(mascara_u8, cv2.DIST_L2, 5)
+    mascara = np.asarray(mascara, dtype=bool).astype(np.uint8)
+    if not mascara.any():
+        return np.zeros(mascara.shape, dtype=np.int32)
+    distancia = cv2.distanceTransform(mascara, cv2.DIST_L2, 5)
 
-    numero, etiquetas = cv2.connectedComponents(mascara_u8, connectivity=8)
-    nucleos = np.zeros(mascara_u8.shape, dtype=np.uint8)
+    numero, etiquetas = cv2.connectedComponents(mascara, connectivity=8)
+    nucleos = np.zeros(mascara.shape, dtype=np.uint8)
     for etiqueta in range(1, numero):
         componente = etiquetas == etiqueta
         maximo = distancia[componente].max()
         nucleos[componente & (distancia >= fraccion_nucleo * maximo)] = 1
 
     _, marcadores = cv2.connectedComponents(nucleos, connectivity=8)
-    marcadores = marcadores + 1                       # el fondo pasa a ser la etiqueta 1
-    marcadores[(mascara_u8 > 0) & (nucleos == 0)] = 0  # 0 = zona que reparte el watershed
+    marcadores = marcadores + 1                        # el fondo pasa a ser la etiqueta 1
+    marcadores[(mascara > 0) & (nucleos == 0)] = 0     # 0 = zona que reparte el watershed
     relieve = cv2.normalize(-distancia, None, 0, 255, cv2.NORM_MINMAX).astype(np.uint8)
     marcadores = cv2.watershed(cv2.cvtColor(relieve, cv2.COLOR_GRAY2BGR), marcadores.astype(np.int32))
-    marcadores[marcadores <= 1] = 0                   # fondo y líneas divisorias
+    marcadores[marcadores <= 1] = 0                    # fondo y líneas divisorias
     marcadores[marcadores > 1] -= 1
     return marcadores

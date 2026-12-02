@@ -1,12 +1,9 @@
 """Guardado de tablas de resultados en CSV y Markdown (sin pandas)."""
 
-from __future__ import annotations
-
 import csv
-from pathlib import Path
 
 
-def guardar_csv(filas: list, ruta: Path) -> None:
+def guardar_csv(filas, ruta):
     """Guarda una lista de diccionarios; las columnas son la unión de sus claves."""
     ruta.parent.mkdir(parents=True, exist_ok=True)
     columnas = []
@@ -20,7 +17,7 @@ def guardar_csv(filas: list, ruta: Path) -> None:
         escritor.writerows(filas)
 
 
-def formatear(fila: dict, columna: str) -> str:
+def formatear(fila, columna):
     """Texto de una celda: «media ± desviación» si existe `<columna>_std`."""
     valor = fila.get(columna, "")
     if not isinstance(valor, float):
@@ -31,7 +28,7 @@ def formatear(fila: dict, columna: str) -> str:
     return f"{valor:.3f} ± {desviacion:.3f}"
 
 
-def tabla_markdown(filas: list, columnas: list) -> str:
+def tabla_markdown(filas, columnas):
     """Tabla en Markdown para la memoria."""
     lineas = ["| " + " | ".join(columnas) + " |", "|" + "---|" * len(columnas)]
     for fila in filas:
@@ -42,6 +39,6 @@ def tabla_markdown(filas: list, columnas: list) -> str:
     return "\n".join(lineas) + "\n"
 
 
-def guardar_markdown(texto: str, ruta: Path) -> None:
+def guardar_markdown(texto, ruta):
     ruta.parent.mkdir(parents=True, exist_ok=True)
     ruta.write_text(texto, encoding="utf-8")

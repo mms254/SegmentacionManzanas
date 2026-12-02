@@ -1,73 +1,73 @@
-from __future__ import annotations
+"""Métricas a nivel de píxel a partir de la matriz de confusión."""
 
-from math import sqrt
+import math
 
 import numpy as np
 
 
-def confusion_counts(
-    ground_truth: np.ndarray, prediction: np.ndarray
-) -> dict[str, int]:
-    ground_truth = np.asarray(ground_truth, dtype=bool)
-    prediction = np.asarray(prediction, dtype=bool)
-    if ground_truth.shape != prediction.shape:
-        raise ValueError(
-            f"Las formas deben coincidir: ground_truth={ground_truth.shape}, "
-            f"prediction={prediction.shape}"
-        )
-    if ground_truth.size == 0:
-        raise ValueError("No se pueden calcular métricas sobre máscaras vacías.")
-
-    true_positive = int(np.count_nonzero(ground_truth & prediction))
-    false_positive = int(np.count_nonzero(~ground_truth & prediction))
-    true_negative = int(np.count_nonzero(~ground_truth & ~prediction))
-    false_negative = int(np.count_nonzero(ground_truth & ~prediction))
+def contar_confusion(verdad, prediccion):
+    """Verdaderos y falsos positivos y negativos de dos máscaras booleanas."""
+    verdad = np.asarray(verdad, dtype=bool)
+    prediccion = np.asarray(prediccion, dtype=bool)
+    if verdad.shape != prediccion.shape:
+        raise ValueError(f"Formas distintas: {verdad.shape} y {prediccion.shape}")
     return {
-        "tp": true_positive,
-        "fp": false_positive,
-        "tn": true_negative,
-        "fn": false_negative,
+        "tp": int(np.count_nonzero(verdad & prediccion)),
+        "fp": int(np.count_nonzero(~verdad & prediccion)),
+        "tn": int(np.count_nonzero(~verdad & ~prediccion)),
+        "fn": int(np.count_nonzero(verdad & ~prediccion)),
     }
 
 
-def _divide_or_zero(numerator: float, denominator: float) -> float:
-    return numerator / denominator if denominator else 0.0
+def sumar_conteos(filas):
+    """Suma las matrices de confusión de varias imágenes."""
+    total = {"tp": 0, "fp": 0, "tn": 0, "fn": 0}
+    for fila in filas:
+        for clave in total:
+            total[clave] += fila[clave]
+    return total
 
 
-def pixel_metrics(
-    ground_truth: np.ndarray, prediction: np.ndarray
-) -> dict[str, float | int]:
-    """Calcula métricas binarias de píxel sin depender de scikit-learn."""
-    counts = confusion_counts(ground_truth, prediction)
-    tp, fp, tn, fn = (counts[key] for key in ("tp", "fp", "tn", "fn"))
+def dividir(numerador, denominador):
+    if denominador == 0:
+        return 0.0
+    return numerador / denominador
+
+
+def metricas_de_confusion(conteo):
+    """Todas las métricas a partir de una matriz de confusión (tp, fp, tn, fn)."""
+    tp = conteo["tp"]
+    fp = conteo["fp"]
+    tn = conteo["tn"]
+    fn = conteo["fn"]
     total = tp + fp + tn + fn
     accuracy = (tp + tn) / total
-    precision = _divide_or_zero(tp, tp + fp)
-    recall = _divide_or_zero(tp, tp + fn)
-    specificity = _divide_or_zero(tn, tn + fp)
-    f1 = _divide_or_zero(2 * tp, 2 * tp + fp + fn)
-    iou = _divide_or_zero(tp, tp + fp + fn)
-
-    mcc_denominator = sqrt(
-        float(tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)
-    )
-    mcc = _divide_or_zero(tp * tn - fp * fn, mcc_denominator)
-    expected_agreement = (
-        (tp + fp) * (tp + fn) + (fn + tn) * (fp + tn)
-    ) / (total * total)
-    cohen_kappa = _divide_or_zero(accuracy - expected_agreement, 1 - expected_agreement)
-
+    precision = dividir(tp, tp + fp)
+    recall = dividir(tp, tp + fn)
+    especificidad = dividir(tn, tn + fp)
+    f1 = dividir(2 * tp, 2 * tp + fp + fn)
+    mcc = dividir(tp * tn - fp * fn, math.sqrt(float(tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)))
+    # κ de Cohen: acuerdo observado frente al esperado por azar
+    acuerdo_azar = ((tp + fp) * (tp + fn) + (fn + tn) * (fp + tn)) / (total * total)
+    kappa = dividir(accuracy - acuerdo_azar, 1 - acuerdo_azar)
     return {
-        **counts,
         "accuracy": accuracy,
         "precision": precision,
         "recall": recall,
-        "specificity": specificity,
-        "fpr": 1.0 - specificity,
+        "specificity": especificidad,
+        "fpr": 1.0 - especificidad,
         "f1": f1,
         "dice": f1,
-        "iou": iou,
+        "iou": dividir(tp, tp + fp + fn),
         "mcc": mcc,
-        "balanced_accuracy": (recall + specificity) / 2,
-        "cohen_kappa": cohen_kappa,
+        "balanced_accuracy": (recall + especificidad) / 2,
+        "cohen_kappa": kappa,
     }
+
+
+def metricas_pixel(verdad, prediccion):
+    """Matriz de confusión y métricas de una predicción."""
+    conteo = contar_confusion(verdad, prediccion)
+    resultado = dict(conteo)
+    resultado.update(metricas_de_confusion(conteo))
+    return resultado

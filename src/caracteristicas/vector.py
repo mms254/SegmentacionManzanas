@@ -1,36 +1,30 @@
-r"""Vector de características por píxel para los modelos supervisados (M5–M7).
+"""Vector de características por píxel para los modelos supervisados (M3, M5–M7).
 
-Para cada píxel de una `ImagenProcesada` se calculan:
+Para cada píxel de una `ImagenProcesada` se calculan hasta 8 características:
 
-| Característica | De dónde sale | Por qué (EDA) |
-|---|---|---|
-| 3 canales de color | `imagen.color`: RGB en P0, Lab en P7 | La crominancia separa la manzana (sección 5) |
-| Gris del preprocesado | `imagen.gris`: gris estándar en P0, gris de manzana en P7 | El mejor canal único (sección 6) |
-| Gris medio local | media del gris en una ventana | Contexto: una manzana es una mancha, no un píxel |
-| Desviación local | del gris estándar, ventana pequeña | Rugosidad: las hojas tienen más bordes |
-| Sobel | magnitud del gradiente, media local | Bordes |
-| LBP retroproyectado | P(manzana \| código LBP), aprendida en train | La textura que mejor separa el fondo que el color confunde (sección 7) |
-
-Así, en E1/E3 (P0) el modelo ve RGB y gris estándar, y en E2/E4 (P7) ve Lab y
-gris de manzana: el efecto del preprocesado se nota también en estos modelos.
-La textura se calcula siempre sobre el gris estándar de `imagen.rgb`, como en
-el EDA.
+- los 3 canales de color de `imagen.color` (RGB en P0, Lab en P7), porque la
+  crominancia es lo que separa la manzana del fondo (EDA, sección 5);
+- el gris del preprocesado (`imagen.gris`: estándar en P0, de manzana en P7);
+- el gris medio en una ventana, como contexto: una manzana es una mancha, no
+  un píxel suelto;
+- con `usar_textura`, tres medidas de textura del gris estándar: la
+  desviación local (rugosidad: las hojas tienen más bordes), la magnitud de
+  Sobel promediada (bordes) y P(manzana | código LBP), la textura que mejor
+  separa el fondo que el color confunde (EDA, sección 7).
 
 `ExtractorCaracteristicas.ajustar` aprende la retroproyección LBP y la media y
-la desviación de cada característica (para estandarizarlas: KNN y SVM usan
-distancias, y sin estandarizar dominaría la característica de mayor rango).
+la desviación de cada característica, para estandarizarlas: KNN y SVM usan
+distancias, y sin estandarizar dominaría la característica de mayor rango.
 
-`muestrear_pixeles` elige los píxeles de entrenamiento: el mismo número de
-cada imagen y la mitad de cada clase, para que ni las imágenes con muchas
-manzanas ni el fondo (≈ 96 % de los píxeles) dominen el entrenamiento.
+`muestrear_pixeles` elige los píxeles de entrenamiento: el mismo número de cada
+imagen y la mitad de cada clase, para que ni las imágenes con muchas manzanas
+ni el fondo (≈ 96 % de los píxeles) dominen el entrenamiento.
 """
 
-from __future__ import annotations
-
-import cv2
 import numpy as np
 
 from src.caracteristicas.textura import RetroproyeccionLBP, desviacion_local, magnitud_sobel, media_local
+from src.preprocesado.color import gris_estandar
 
 PARAMS_POR_DEFECTO = {
     "ventana_contexto": 7,      # ≈ diámetro de una manzana a escala 0,5
@@ -49,14 +43,10 @@ RANGOS = {
 }
 
 
-def gris_estandar(imagen_rgb: np.ndarray) -> np.ndarray:
-    return cv2.cvtColor(imagen_rgb, cv2.COLOR_RGB2GRAY)
-
-
 class ExtractorCaracteristicas:
-    """Calcula el vector de características de cada píxel (H×W×F, float32)."""
+    """Calcula el vector de características de cada píxel."""
 
-    def __init__(self, params: dict | None = None):
+    def __init__(self, params=None):
         self.params = dict(PARAMS_POR_DEFECTO)
         if params is not None:
             for clave, valor in params.items():
@@ -67,14 +57,14 @@ class ExtractorCaracteristicas:
         self.media = None
         self.desviacion = None
 
-    def nombres(self) -> list[str]:
+    def nombres(self):
         nombres = ["color_1", "color_2", "color_3", "gris", "gris_medio_local"]
         if self.params["usar_textura"]:
             nombres.extend(["desviacion_local", "sobel", "lbp_retroproyectado"])
         return nombres
 
-    def calcular(self, imagen) -> np.ndarray:
-        """Características sin estandarizar, H×W×F."""
+    def calcular(self, imagen):
+        """Características sin estandarizar, H×W×F float32."""
         mapas = []
         for canal in range(3):
             mapas.append(imagen.color[:, :, canal].astype(np.float32))
@@ -86,18 +76,17 @@ class ExtractorCaracteristicas:
             sobel = media_local(magnitud_sobel(gris), int(self.params["ventana_sobel"]))
             mapas.append(sobel.astype(np.float32))
             if self.retro_lbp is None:
-                raise RuntimeError("Llama a fit() antes de calcular la textura LBP.")
+                raise RuntimeError("Llama a ajustar() antes de calcular la textura LBP.")
             mapas.append(self.retro_lbp.transform(gris).astype(np.float32))
         return np.stack(mapas, axis=-1)
 
-    def ajustar(self, imagenes, mascaras, indices_muestra: list):
-        """Aprende con las imágenes de train y devuelve sus datos de entrenamiento (X, y).
+    def ajustar(self, imagenes, mascaras, indices_muestra):
+        """Aprende con las imágenes de train y devuelve sus datos de entrenamiento (x, y).
 
-        Aprende la retroproyección LBP y la media y la desviación de cada
-        característica, calculadas con los píxeles muestreados (`indices_muestra`,
-        de `muestrear_pixeles`), que son los mismos con los que se entrenará el
-        modelo. Devuelve X (N×F, float32, ya estandarizada) e y (N, int32: 1
-        manzana, 0 fondo).
+        La media y la desviación se calculan con los píxeles muestreados
+        (`indices_muestra`, de `muestrear_pixeles`), que son los mismos con los
+        que se entrena el modelo. x es N×F float32 ya estandarizada; y vale 1
+        para manzana y 0 para fondo.
         """
         if self.params["usar_textura"]:
             grises = []
@@ -118,16 +107,16 @@ class ExtractorCaracteristicas:
         x = ((x - self.media) / self.desviacion).astype(np.float32)
         return x, np.concatenate(filas_y)
 
-    def transform(self, imagen) -> np.ndarray:
+    def transform(self, imagen):
         """Características estandarizadas de todos los píxeles, (H·W)×F float32."""
         if self.media is None:
-            raise RuntimeError("Llama a fit() antes de transform().")
+            raise RuntimeError("Llama a ajustar() antes de transform().")
         caracteristicas = self.calcular(imagen)
         filas = caracteristicas.reshape(-1, caracteristicas.shape[-1])
         return ((filas - self.media) / self.desviacion).astype(np.float32)
 
 
-def muestrear_pixeles(mascaras, por_clase_y_imagen: int, generador: np.random.Generator) -> list:
+def muestrear_pixeles(mascaras, por_clase_y_imagen, generador):
     """Índices (en la imagen aplanada) de los píxeles de entrenamiento de cada imagen.
 
     De cada imagen se toman hasta `por_clase_y_imagen` píxeles de manzana y el
@@ -145,4 +134,3 @@ def muestrear_pixeles(mascaras, por_clase_y_imagen: int, generador: np.random.Ge
             fondo = generador.choice(fondo, por_clase_y_imagen, replace=False)
         indices_por_imagen.append(np.concatenate([manzana, fondo]))
     return indices_por_imagen
-

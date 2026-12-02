@@ -17,8 +17,8 @@ Cómo funciona
   `ponderar` es True, cada vecino pesa 1 / distancia, así que los más cercanos
   cuentan más.
 
-Hiperparámetros (ESQUEMA_PROYECTO.md, M5)
------------------------------------------
+Hiperparámetros
+---------------
 - `k`: pocos vecinos dan fronteras irregulares (ruido); muchos las suavizan.
   Se prueban solo valores impares para evitar empates.
 - `ponderar`: voto uniforme o ponderado por distancia.
@@ -31,45 +31,46 @@ Coste
 -----
 KNN compara cada píxel con todas las muestras de entrenamiento (búsqueda exacta;
 el kd-tree de OpenCV resultó más lento con 8 características). Con 300 píxeles
-por clase (≈ 48 000 muestras) una imagen tardaba ≈ 4 s incluso prediciendo uno de
-cada dos píxeles por eje; por eso el valor por defecto es 100 píxeles por clase
-(≈ 16 000 muestras) y `paso_prediccion` = 2 (el mapa se interpola). El coste
-sigue siendo proporcional al nº de muestras, así que conviene dar a Optuna
-menos intentos que a los otros modelos. La predicción se hace por bloques para
-no gastar memoria.
+por clase una imagen tardaba ≈ 4 s, así que por defecto se usan 100 píxeles por
+clase (≈ 16 000 muestras) y `paso_prediccion` = 2. La predicción se hace por
+bloques para no gastar memoria.
 """
-
-from __future__ import annotations
 
 import cv2
 import numpy as np
 
-from src.modelos.por_pixel import PARAMS_COMUNES, RANGOS_COMUNES, ModeloPorPixel, combinar
+from src.modelos.por_pixel import PARAMS_COMUNES, RANGOS_COMUNES, ModeloPorPixel
 
 TAMANO_BLOQUE = 20000        # píxeles que se buscan a la vez en findNearest
 EPSILON_DISTANCIA = 1e-3     # evita dividir por 0 si un vecino coincide exactamente
 
 
+PARAMS = dict(PARAMS_COMUNES)
+PARAMS.update({
+    "k": 15,
+    "ponderar": False,
+    "pixeles_por_clase": 100,
+    "paso_prediccion": 2,
+})
+RANGOS = dict(RANGOS_COMUNES)
+RANGOS.update({
+    "k": ("int", 3, 51, 2),
+    "ponderar": ("cat", (False, True)),
+    "pixeles_por_clase": ("int", 50, 300, 50),
+})
+
+
 class KNN(ModeloPorPixel):
     nombre = "M5_knn"
-    params_por_defecto = combinar(PARAMS_COMUNES, {
-        "k": 15,
-        "ponderar": False,
-        "pixeles_por_clase": 100,
-        "paso_prediccion": 2,
-    })
-    rangos = combinar(RANGOS_COMUNES, {
-        "k": ("int", 3, 51, 2),
-        "ponderar": ("cat", (False, True)),
-        "pixeles_por_clase": ("int", 50, 300, 50),
-    })
+    params_por_defecto = PARAMS
+    rangos = RANGOS
 
-    def __init__(self, params: dict | None = None, post_params: dict | None = None):
+    def __init__(self, params=None, post_params=None):
         super().__init__(params, post_params)
         self.vecinos = None
         self.k_efectivo = None
 
-    def entrenar(self, x: np.ndarray, y: np.ndarray) -> None:
+    def entrenar(self, x, y):
         self.vecinos = cv2.ml.KNearest_create()
         self.vecinos.setAlgorithmType(cv2.ml.KNEAREST_BRUTE_FORCE)
         self.vecinos.setIsClassifier(True)
@@ -77,7 +78,7 @@ class KNN(ModeloPorPixel):
         # No se pueden pedir más vecinos que muestras de entrenamiento
         self.k_efectivo = int(min(int(self.params["k"]), len(x)))
 
-    def probabilidad(self, x: np.ndarray) -> np.ndarray:
+    def probabilidad(self, x):
         if self.vecinos is None:
             raise RuntimeError(f"{self.nombre}: llama a fit() antes de predecir.")
         resultado = np.empty(len(x), dtype=np.float32)

@@ -30,19 +30,16 @@ MinneApple (Roy et al., 2019; Häni et al., 2020).
 
 Log-verosimilitud
 -----------------
-`cv2.ml.EM.predict2` da la log-verosimilitud, pero solo de **una muestra por
-llamada**, y una imagen tiene ≈ 230 000 píxeles (dos mezclas → ≈ 460 000
-llamadas desde Python, varios segundos por imagen). Por eso se calcula con
-NumPy a partir de los parámetros que ha aprendido EM (`getMeans`, `getCovs`,
-`getWeights`), con la misma fórmula:
+`cv2.ml.EM.predict2` da la log-verosimilitud, pero de una sola muestra por
+llamada, y una imagen tiene ≈ 230 000 píxeles. Por eso se calcula con NumPy a
+partir de los parámetros que ha aprendido EM (`getMeans`, `getCovs`,
+`getWeights`):
 
     log p(x) = log Σ_k π_k · N(x; μ_k, Σ_k)
 
-`log_verosimilitud_opencv` hace lo mismo con `predict2` y sirve para comprobar
-que ambas coinciden. Coinciden con covarianza diagonal y completa (diferencia
-≈ 1e-14). Con covarianza esférica no: OpenCV toma log|Σ| = log σ² en lugar de
-d · log σ², así que su valor difiere en ½ (d − 1) log σ² por componente. Aquí se
-usa la fórmula correcta.
+Se comprobó que coincide con `predict2` con covarianza diagonal y completa.
+Con covarianza esférica OpenCV usa log σ² en lugar de d · log σ² en el
+determinante; aquí se usa la fórmula correcta.
 
 Hiperparámetros
 ---------------
@@ -54,13 +51,11 @@ Hiperparámetros
 - Heredados: ventanas, `usar_textura`, `pixeles_por_clase`, umbral.
 """
 
-from __future__ import annotations
-
 import cv2
 import numpy as np
 
 from config import RANDOM_SEED
-from src.modelos.por_pixel import PARAMS_COMUNES, RANGOS_COMUNES, ModeloPorPixel, combinar
+from src.modelos.por_pixel import PARAMS_COMUNES, RANGOS_COMUNES, ModeloPorPixel
 
 TIPOS_COVARIANZA = {
     "esferica": cv2.ml.EM_COV_MAT_SPHERICAL,
@@ -75,8 +70,24 @@ LIMITE_DIFERENCIA = 50.0     # evita desbordar exp() con diferencias de log-vero
 # están estandarizadas (varianza ≈ 1), así que no cambia el resto de casos.
 REGULARIZACION = 1e-6
 
+PARAMS = dict(PARAMS_COMUNES)
+PARAMS.update({
+    "componentes_manzana": 3,
+    "componentes_fondo": 6,
+    "covarianza": "diagonal",
+    "iteraciones": 100,
+    "paso_prediccion": 2,
+})
+RANGOS = dict(RANGOS_COMUNES)
+RANGOS.update({
+    "componentes_manzana": ("int", 1, 8, 1),
+    "componentes_fondo": ("int", 2, 12, 1),
+    "covarianza": ("cat", ("esferica", "diagonal", "completa")),
+    "pixeles_por_clase": ("int", 100, 700, 100),
+})
 
-def entrenar_mezcla(x: np.ndarray, componentes: int, covarianza: str, iteraciones: int):
+
+def entrenar_mezcla(x, componentes, covarianza, iteraciones):
     """Ajusta una mezcla de gaussianas con EM y la devuelve (cv2.ml.EM)."""
     mezcla = cv2.ml.EM_create()
     mezcla.setClustersNumber(int(componentes))
@@ -109,7 +120,7 @@ class ParametrosMezcla:
             constante = np.log(max(pesos[k], 1e-300)) - 0.5 * (dimension * np.log(2.0 * np.pi) + log_determinante)
             self.constantes.append(constante)
 
-    def log_verosimilitud(self, x: np.ndarray) -> np.ndarray:
+    def log_verosimilitud(self, x):
         """log p(x) de cada fila de x, con log-sum-exp para que sea estable."""
         x = np.asarray(x, dtype=np.float64)
         n_componentes = len(self.constantes)
@@ -122,39 +133,19 @@ class ParametrosMezcla:
         return maximo + np.log(np.sum(np.exp(por_componente - maximo[:, None]), axis=1))
 
 
-def log_verosimilitud_opencv(mezcla, x: np.ndarray) -> np.ndarray:
-    """Lo mismo con `predict2` de OpenCV, muestra a muestra (lento; para comprobar)."""
-    resultado = np.empty(len(x), dtype=np.float64)
-    for i in range(len(x)):
-        valores, _ = mezcla.predict2(np.ascontiguousarray(x[i:i + 1], dtype=np.float64))
-        resultado[i] = valores[0]
-    return resultado
-
-
 class GMM(ModeloPorPixel):
     nombre = "M3_gmm"
-    params_por_defecto = combinar(PARAMS_COMUNES, {
-        "componentes_manzana": 3,
-        "componentes_fondo": 6,
-        "covarianza": "diagonal",
-        "iteraciones": 100,
-        "paso_prediccion": 2,
-    })
-    rangos = combinar(RANGOS_COMUNES, {
-        "componentes_manzana": ("int", 1, 8, 1),
-        "componentes_fondo": ("int", 2, 12, 1),
-        "covarianza": ("cat", ("esferica", "diagonal", "completa")),
-        "pixeles_por_clase": ("int", 100, 700, 100),
-    })
+    params_por_defecto = PARAMS
+    rangos = RANGOS
 
-    def __init__(self, params: dict | None = None, post_params: dict | None = None):
+    def __init__(self, params=None, post_params=None):
         super().__init__(params, post_params)
         self.mezcla_manzana = None
         self.mezcla_fondo = None
         self.parametros_manzana = None
         self.parametros_fondo = None
 
-    def entrenar(self, x: np.ndarray, y: np.ndarray) -> None:
+    def entrenar(self, x, y):
         covarianza = self.params["covarianza"]
         iteraciones = int(self.params["iteraciones"])
         x_manzana = x[y == 1]
@@ -167,7 +158,7 @@ class GMM(ModeloPorPixel):
         self.parametros_manzana = ParametrosMezcla(self.mezcla_manzana)
         self.parametros_fondo = ParametrosMezcla(self.mezcla_fondo)
 
-    def probabilidad(self, x: np.ndarray) -> np.ndarray:
+    def probabilidad(self, x):
         if self.parametros_manzana is None:
             raise RuntimeError(f"{self.nombre}: llama a fit() antes de predecir.")
         resultado = np.empty(len(x), dtype=np.float32)

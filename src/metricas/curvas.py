@@ -1,80 +1,63 @@
-"""Curvas ROC y Precision-Recall a partir de mapas de puntuación discretos.
+"""Curvas ROC y Precision-Recall a partir de mapas de puntuación uint8.
 
-Si el mapa de puntuación es uint8 (0–255), basta con los histogramas de
-puntuaciones de píxeles positivos y negativos para obtener las curvas exactas
-sobre millones de píxeles sin ordenarlos. Implementación propia (sin sklearn).
+Como la puntuación solo toma 256 valores, basta con el histograma de
+puntuaciones de los píxeles de manzana y el de los de fondo para obtener las
+curvas exactas de millones de píxeles sin ordenarlos.
 """
-
-from __future__ import annotations
 
 import numpy as np
 
 
-def score_histograms(
-    scores: np.ndarray, ground_truth: np.ndarray, levels: int = 256
-) -> tuple[np.ndarray, np.ndarray]:
-    """Histogramas de puntuación (enteros en [0, levels)) de positivos y negativos."""
-    scores = np.asarray(scores)
-    ground_truth = np.asarray(ground_truth, dtype=bool)
-    if scores.shape != ground_truth.shape:
-        raise ValueError(
-            f"Las formas deben coincidir: scores={scores.shape}, "
-            f"ground_truth={ground_truth.shape}"
-        )
-    flat = scores.reshape(-1).astype(np.int64)
-    if flat.size and (flat.min() < 0 or flat.max() >= levels):
-        raise ValueError(f"Las puntuaciones deben estar en [0, {levels}).")
-    labels = ground_truth.reshape(-1)
-    positive = np.bincount(flat[labels], minlength=levels).astype(np.int64)
-    negative = np.bincount(flat[~labels], minlength=levels).astype(np.int64)
-    return positive, negative
+def histogramas_puntuacion(puntuacion, verdad, niveles=256):
+    """Histogramas de puntuación de los píxeles de manzana y de los de fondo."""
+    puntuacion = np.asarray(puntuacion).reshape(-1).astype(np.int64)
+    verdad = np.asarray(verdad, dtype=bool).reshape(-1)
+    if len(puntuacion) != len(verdad):
+        raise ValueError("La puntuación y la máscara deben tener el mismo tamaño.")
+    if len(puntuacion) > 0 and (puntuacion.min() < 0 or puntuacion.max() >= niveles):
+        raise ValueError(f"La puntuación debe estar entre 0 y {niveles - 1}.")
+    manzana = np.bincount(puntuacion[verdad], minlength=niveles).astype(np.int64)
+    fondo = np.bincount(puntuacion[~verdad], minlength=niveles).astype(np.int64)
+    return manzana, fondo
 
 
-def curves_from_histograms(
-    positive_histogram: np.ndarray, negative_histogram: np.ndarray
-) -> dict[str, np.ndarray | float]:
-    """ROC, PR, AUC (trapecios) y Average Precision.
+def curvas_desde_histogramas(histograma_manzana, histograma_fondo):
+    """ROC, PR, ROC-AUC (trapecios), average precision y umbral de mejor F1.
 
-    El umbral t recorre los niveles de mayor a menor; se predice manzana si
-    puntuación ≥ t. Los empates dentro de un nivel se tratan juntos, como en
-    cualquier implementación exacta.
+    El umbral t recorre los niveles de mayor a menor y se predice manzana si
+    puntuación ≥ t. Los píxeles con la misma puntuación se tratan juntos.
     """
-    positive = np.asarray(positive_histogram, dtype=np.float64)
-    negative = np.asarray(negative_histogram, dtype=np.float64)
-    total_positive = positive.sum()
-    total_negative = negative.sum()
-    if total_positive == 0 or total_negative == 0:
-        raise ValueError("Se necesitan píxeles positivos y negativos.")
+    manzana = np.asarray(histograma_manzana, dtype=np.float64)
+    fondo = np.asarray(histograma_fondo, dtype=np.float64)
+    total_manzana = manzana.sum()
+    total_fondo = fondo.sum()
+    if total_manzana == 0 or total_fondo == 0:
+        raise ValueError("Se necesitan píxeles de manzana y de fondo.")
 
-    true_positive = np.cumsum(positive[::-1])
-    false_positive = np.cumsum(negative[::-1])
-    tpr = np.concatenate(([0.0], true_positive / total_positive))
-    fpr = np.concatenate(([0.0], false_positive / total_negative))
-    predicted = true_positive + false_positive
-    precision = np.divide(
-        true_positive, predicted, out=np.ones_like(true_positive), where=predicted > 0
-    )
+    # Recorriendo los niveles de mayor a menor, los acumulados son TP y FP
+    tp = np.cumsum(manzana[::-1])
+    fp = np.cumsum(fondo[::-1])
+    tpr = np.concatenate(([0.0], tp / total_manzana))
+    fpr = np.concatenate(([0.0], fp / total_fondo))
+    predichos = tp + fp
+    precision = np.divide(tp, predichos, out=np.ones_like(tp), where=predichos > 0)
+    recall = tpr[1:]
 
     roc_auc = float(np.trapezoid(tpr, fpr))
-    recall_steps = np.diff(tpr)
-    average_precision = float(np.sum(recall_steps * precision))
-    f1 = np.divide(
-        2 * precision * tpr[1:],
-        precision + tpr[1:],
-        out=np.zeros_like(precision),
-        where=(precision + tpr[1:]) > 0,
-    )
-    best = int(np.argmax(f1))
-    thresholds = np.arange(len(positive))[::-1]
+    average_precision = float(np.sum(np.diff(tpr) * precision))
+    suma = precision + recall
+    f1 = np.divide(2 * precision * recall, suma, out=np.zeros_like(precision), where=suma > 0)
+    mejor = int(np.argmax(f1))
+    umbrales = np.arange(len(manzana))[::-1]
     return {
         "fpr": fpr,
         "tpr": tpr,
         "precision": precision,
-        "recall": tpr[1:],
-        "thresholds": thresholds,
+        "recall": recall,
+        "umbrales": umbrales,
         "roc_auc": roc_auc,
         "average_precision": average_precision,
-        "prevalence": float(total_positive / (total_positive + total_negative)),
-        "best_f1": float(f1[best]),
-        "best_f1_threshold": int(thresholds[best]),
+        "prevalencia": float(total_manzana / (total_manzana + total_fondo)),
+        "mejor_f1": float(f1[mejor]),
+        "umbral_mejor_f1": int(umbrales[mejor]),
     }

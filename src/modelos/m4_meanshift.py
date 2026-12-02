@@ -39,14 +39,10 @@ calibrar con 10 imágenes en vez de 20 tampoco cambió el F1; por eso son los
 valores por defecto.
 """
 
-from __future__ import annotations
-
-from typing import Any
-
 import cv2
 import numpy as np
 
-from src.metricas.curvas import curves_from_histograms, score_histograms
+from src.metricas.curvas import curvas_desde_histogramas, histogramas_puntuacion
 from src.modelos.base import ModeloBase
 from src.preprocesado import postprocesado
 from src.preprocesado.pipelines import sugerir
@@ -54,7 +50,7 @@ from src.preprocesado.pipelines import sugerir
 METODOS_UMBRAL = ("calibrado", "otsu", "fijo")
 
 
-def filtrar_mean_shift(color: np.ndarray, radio_espacial: float, radio_color: float, niveles: int) -> np.ndarray:
+def filtrar_mean_shift(color, radio_espacial, radio_color, niveles):
     """Imagen en la que cada píxel tiene el color de la moda a la que converge."""
     color = np.ascontiguousarray(color, dtype=np.uint8)
     criterio = (cv2.TERM_CRITERIA_MAX_ITER + cv2.TERM_CRITERIA_EPS, 5, 1)
@@ -62,7 +58,7 @@ def filtrar_mean_shift(color: np.ndarray, radio_espacial: float, radio_color: fl
                                      maxLevel=int(niveles), termcrit=criterio)
 
 
-def etiquetar_regiones(filtrada: np.ndarray) -> np.ndarray:
+def etiquetar_regiones(filtrada):
     """Etiqueta (0…R−1) de cada píxel: mismo color filtrado = misma región."""
     canales = filtrada.reshape(-1, 3).astype(np.int32)
     codigo = canales[:, 0] * 65536 + canales[:, 1] * 256 + canales[:, 2]
@@ -70,7 +66,7 @@ def etiquetar_regiones(filtrada: np.ndarray) -> np.ndarray:
     return etiquetas.ravel()
 
 
-def media_por_region(valores: np.ndarray, etiquetas: np.ndarray) -> np.ndarray:
+def media_por_region(valores, etiquetas):
     """Media de `valores` (aplanados) dentro de cada región."""
     suma = np.bincount(etiquetas, weights=valores.ravel().astype(np.float64))
     cuenta = np.bincount(etiquetas)
@@ -80,7 +76,7 @@ def media_por_region(valores: np.ndarray, etiquetas: np.ndarray) -> np.ndarray:
 
 class MeanShift(ModeloBase):
     nombre = "M4_meanshift"
-    params_por_defecto: dict[str, Any] = {
+    params_por_defecto = {
         "radio_espacial": 5,
         "radio_color": 16,
         "niveles": 1,
@@ -106,14 +102,12 @@ class MeanShift(ModeloBase):
         "offset": 0.0,
     }
 
-    def __init__(self, params: dict | None = None, post_params: dict | None = None):
+    def __init__(self, params=None, post_params=None):
         super().__init__(params, post_params)
         self.umbral_calibrado = None
-        self.ultima_imagen = None
-        self.ultimo_mapa = None
 
     @classmethod
-    def espacio_busqueda(cls, trial) -> tuple[dict, dict]:
+    def espacio_busqueda(cls, trial):
         """Búsqueda condicional: `umbral_fijo` solo se propone con el método "fijo"."""
         params = {}
         for clave in ("radio_espacial", "radio_color", "niveles", "metodo_umbral", "offset"):
@@ -126,7 +120,7 @@ class MeanShift(ModeloBase):
         return params, post_params
 
     # --- puntuación -------------------------------------------------------------
-    def calcular_mapa(self, imagen) -> np.ndarray:
+    def score_map(self, imagen):
         """Mapa uint8: gris medio de la región de Mean Shift de cada píxel."""
         alto, ancho = imagen.gris.shape
         filtrada = filtrar_mean_shift(imagen.color, self.params["radio_espacial"],
@@ -136,19 +130,9 @@ class MeanShift(ModeloBase):
         mapa = np.clip(np.round(medias[etiquetas]), 0, 255).astype(np.uint8)
         return mapa.reshape(alto, ancho)
 
-    def score_map(self, imagen) -> np.ndarray:
-        # predict y la evaluación piden el mapa de la misma imagen: se guarda el último
-        if imagen is self.ultima_imagen:
-            return self.ultimo_mapa
-        mapa = self.calcular_mapa(imagen)
-        self.ultima_imagen = imagen
-        self.ultimo_mapa = mapa
-        return mapa
-
     # --- umbral -----------------------------------------------------------------
-    def fit(self, imagenes, mascaras) -> "MeanShift":
+    def fit(self, imagenes, mascaras):
         """Solo el método "calibrado" aprende: el umbral con mejor F1 en train."""
-        self.ultima_imagen = None
         if self.params["metodo_umbral"] != "calibrado":
             return self
         total = len(imagenes)
@@ -158,15 +142,15 @@ class MeanShift(ModeloBase):
         total_manzana = np.zeros(256, dtype=np.int64)
         total_fondo = np.zeros(256, dtype=np.int64)
         for posicion in np.unique(posiciones):
-            mapa = self.calcular_mapa(imagenes[posicion])
-            histograma_manzana, histograma_fondo = score_histograms(mapa, mascaras[posicion])
+            mapa = self.score_map(imagenes[posicion])
+            histograma_manzana, histograma_fondo = histogramas_puntuacion(mapa, mascaras[posicion])
             total_manzana += histograma_manzana
             total_fondo += histograma_fondo
-        # best_f1_threshold: se predice manzana con puntuación ≥ t
-        self.umbral_calibrado = curves_from_histograms(total_manzana, total_fondo)["best_f1_threshold"]
+        # umbral_mejor_f1: se predice manzana con puntuación ≥ t
+        self.umbral_calibrado = curvas_desde_histogramas(total_manzana, total_fondo)["umbral_mejor_f1"]
         return self
 
-    def umbral(self, mapa: np.ndarray) -> float:
+    def umbral(self, mapa):
         metodo = self.params["metodo_umbral"]
         offset = float(self.params["offset"])
         if metodo == "calibrado":
@@ -180,6 +164,5 @@ class MeanShift(ModeloBase):
             return float(self.params["umbral_fijo"]) + offset
         raise ValueError(f"Método de umbral desconocido: {metodo}")
 
-    def mascara_cruda(self, imagen) -> np.ndarray:
-        mapa = self.score_map(imagen)
+    def mascara_cruda(self, mapa):
         return mapa.astype(np.float64) >= self.umbral(mapa)

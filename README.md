@@ -9,10 +9,10 @@ El diseño y las fases del trabajo están descritos en
 
 El loader de `src/datos/loader.py` empareja imágenes y máscaras por nombre,
 convierte las imágenes BGR de OpenCV a RGB, binariza las máscaras con el umbral
-`>127`, valida las dimensiones y guarda una caché local `.npy` en `.cache/`.
+`>127` y guarda una caché local `.npy` en `.cache/`.
 El test lo forman imágenes nuevas que se entregan aparte, así que las 100
 imágenes son el conjunto de desarrollo y se usa **validación cruzada de 5
-pliegues** (`stratified_kfold`, `N_FOLDS = 5` en `config.py`): 5 pliegues de 20
+pliegues** (`pliegues_estratificados`, `N_FOLDS = 5` en `config.py`): 5 pliegues de 20
 imágenes, por imagen, estratificados por variedad y con semilla fija. Cada
 imagen se valida una sola vez y cada pliegue tiene 13–14 amarillas y 6–7 rojas.
 `img_000`–`img_065` son amarillas (66) y `img_066`–`img_099` rojas (34),
@@ -73,11 +73,11 @@ y `mascaras/`.
 Para cargar el dataset y recorrer los pliegues desde Python:
 
 ```python
-from src.datos.loader import load_dataset, stratified_kfold
+from src.datos.loader import cargar_dataset, pliegues_estratificados
 
-samples = load_dataset()
-for fold in stratified_kfold(samples):
-    print(len(fold.train), len(fold.validation))   # 80 20
+datos = cargar_dataset()
+for pliegue in pliegues_estratificados(datos):
+    print(len(pliegue.entrenamiento), len(pliegue.validacion))   # 80 20
 ```
 
 ## Fase 1: preprocesado, postprocesado y primer modelo
@@ -89,13 +89,13 @@ for fold in stratified_kfold(samples):
   configuraciones base de los modelos, sin filtros: P7 (gris de manzana, por
   defecto) y P8 (retroproyección Cr–Cb). Cada una entrega
   `rgb`, `color` (RGB o Lab) y `gris` (gris estándar en P0–P4, gris de manzana
-  en P5, retroproyección Cr–Cb aprendida en P6). Los parámetros se llaman
-  `paso__parametro` y `espacio_busqueda(trial)` da sus rangos para Optuna (E4).
+  en P5, retroproyección Cr–Cb aprendida en P6). En E4, Optuna elige el
+  preprocesado con `proponer_preprocesado` (`src/experimentos.py`).
 - `src/preprocesado/postprocesado.py`: apertura, cierre, relleno de huecos
   interiores, filtro de componentes por área y circularidad, y watershed para
   separar manzanas.
 - `src/modelos/base.py`: interfaz común (`fit`, `score_map`, `mascara_cruda`,
-  `predict`, `espacio_busqueda`). `src/modelos/m1_umbralizacion.py`: umbral
+  `predecir`, `espacio_busqueda`). `src/modelos/m1_umbralizacion.py`: umbral
   calibrado en train, fijo, Otsu, iterativo, multi-Otsu, adaptativo, Niblack y
   Sauvola.
 - `src/evaluacion.py`: `validacion_cruzada(pipeline, modelo, muestras, pliegues)`
@@ -156,7 +156,8 @@ modelo para no pisar los de los demás.
      con `rgb`, `color` y `gris`, y las máscaras a escala 0,5).
    - `score_map(imagen)`: mapa uint8 0–255, mayor = más manzana (para las
      curvas ROC y PR).
-   - `mascara_cruda(imagen)`: máscara booleana antes del postprocesado.
+   - `mascara_cruda(mapa)`: máscara booleana a partir del mapa de
+     puntuación, antes del postprocesado.
    - Opcional: `params_iniciales_optuna` y un `espacio_busqueda` propio si
      algunos parámetros solo tienen sentido con otros (como en M1).
 2. Registrarla en `src/modelos/__init__.py` (`MODELOS["mN"] = Clase`).
@@ -190,7 +191,7 @@ Random Forest. Se encarga de:
   menos de F1 con un Random Forest de prueba).
 
 Cada modelo solo implementa `entrenar(x, y)` y `probabilidad(x)` con `cv2.ml`
-y añade sus parámetros con `combinar(PARAMS_COMUNES, {...})`. Están hechos
+y añade sus parámetros a una copia de `PARAMS_COMUNES` y `RANGOS_COMUNES`. Están hechos
 M5 (`m5_knn.py`, fracción de vecinos que son manzana), M6 (`m6_svm.py`,
 sigmoide de la distancia al hiperplano) y M7 (`m7_random_forest.py`, fracción
 de árboles que votan manzana). M3 (`m3_gmm.py`) también hereda de

@@ -1,4 +1,4 @@
-"""Los cuatro experimentos de cada modelo (ESQUEMA_PROYECTO.md, §6.2).
+"""Los cuatro experimentos de cada modelo.
 
 | Experimento | Preprocesado | Hiperparámetros |
 |---|---|---|
@@ -30,27 +30,17 @@ Aviso: E3 y E4 eligen los hiperparámetros con los mismos pliegues con los que
 se miden, así que su F1 es algo optimista. La medida limpia es el test externo.
 """
 
-from __future__ import annotations
-
 import time
 
 import numpy as np
 import optuna
 
 from config import OPTUNA_DIR, RANDOM_SEED
-from src.evaluacion import ajustar, metricas_de_confusion, predecir, sumar_confusion, validacion_cruzada
-from src.metricas.pixel import confusion_counts
+from src.evaluacion import ajustar, predecir, validacion_cruzada
+from src.metricas.pixel import contar_confusion, metricas_de_confusion, sumar_conteos
 from src.preprocesado.contraste import correccion_gamma
 from src.preprocesado.filtros import FILTROS
-from src.preprocesado.pipelines import (
-    RANGOS,
-    RANGOS_PONDERADO,
-    RANGOS_RETROPROYECCION,
-    Paso,
-    Pipeline,
-    configuraciones,
-    sugerir,
-)
+from src.preprocesado.pipelines import RANGOS, RANGOS_PONDERADO, RANGOS_RETROPROYECCION, Paso, Pipeline, configuraciones, sugerir
 
 EXPERIMENTOS = {
     "E1": {"configuracion": "P0", "optuna": False, "descripcion": "Sin preprocesado, parámetros por defecto"},
@@ -63,7 +53,7 @@ optuna.logging.set_verbosity(optuna.logging.WARNING)
 
 
 # --- Propuestas de Optuna -------------------------------------------------------
-def proponer_preprocesado(trial) -> Pipeline:
+def proponer_preprocesado(trial):
     """Preprocesado ajustable de E4: tipo de gris, filtro opcional y gamma opcional."""
     pasos = []
     filtro = trial.suggest_categorical("pre_filtro", ["ninguno", "media", "gaussiano", "mediana", "bilateral"])
@@ -89,7 +79,7 @@ def proponer_preprocesado(trial) -> Pipeline:
     return pipeline
 
 
-def proponer(trial, clase_modelo, experimento: str):
+def proponer(trial, clase_modelo, experimento):
     """Pipeline y modelo propuestos por Optuna para E3 o E4."""
     if experimento == "E4":
         pipeline = proponer_preprocesado(trial)
@@ -99,32 +89,33 @@ def proponer(trial, clase_modelo, experimento: str):
     return pipeline, clase_modelo(params, post_params)
 
 
-def describir_preprocesado(pipeline: Pipeline) -> str:
+def describir_preprocesado(pipeline):
     nombres = []
     for paso in pipeline.pasos:
         nombres.append(paso.nombre)
-    if not nombres:
+    if len(nombres) == 0:
         nombres.append("sin filtros")
     return " + ".join(nombres) + " · gris " + pipeline.gris
 
 
 # --- Evaluación por pliegues con pruning ----------------------------------------
-def f1_de_pliegue(pipeline, modelo, muestras: dict, pliegue) -> float:
+def f1_de_pliegue(pipeline, modelo, muestras, pliegue):
     """F1 de un pliegue (matriz de confusión sumada de sus imágenes de validación)."""
     entrenamiento = []
-    for image_id in pliegue.train:
-        entrenamiento.append(muestras[image_id])
+    for id_imagen in pliegue.entrenamiento:
+        entrenamiento.append(muestras[id_imagen])
     ajustar(pipeline, modelo, entrenamiento)
     filas = []
-    for image_id in pliegue.validation:
-        muestra = muestras[image_id]
+    for id_imagen in pliegue.validacion:
+        muestra = muestras[id_imagen]
         prediccion, _, _ = predecir(pipeline, modelo, muestra)
-        filas.append(confusion_counts(muestra.mascara_original, prediccion))
-    return metricas_de_confusion(sumar_confusion(filas))["f1"]
+        filas.append(contar_confusion(muestra.mascara_original, prediccion))
+    return metricas_de_confusion(sumar_conteos(filas))["f1"]
 
 
-def crear_objetivo(clase_modelo, experimento: str, muestras: dict, pliegues):
-    def objetivo(trial) -> float:
+def crear_objetivo(clase_modelo, experimento, muestras, pliegues):
+    """Función que Optuna maximiza: F1 medio de los pliegues, informando tras cada uno para el pruning."""
+    def objetivo(trial):
         pipeline, modelo = proponer(trial, clase_modelo, experimento)
         f1_pliegues = []
         for k in range(len(pliegues)):
@@ -136,14 +127,14 @@ def crear_objetivo(clase_modelo, experimento: str, muestras: dict, pliegues):
     return objetivo
 
 
-def almacen_optuna(clase_modelo) -> str:
+def almacen_optuna(clase_modelo):
     """Dirección de la base SQLite donde se guardan las búsquedas de un modelo."""
     OPTUNA_DIR.mkdir(parents=True, exist_ok=True)
     ruta = OPTUNA_DIR / (clase_modelo.nombre + ".db")
     return "sqlite:///" + ruta.as_posix()
 
 
-def mejor_de_e3(clase_modelo, almacen: str) -> dict | None:
+def mejor_de_e3(clase_modelo, almacen):
     """Mejores parámetros de E3 si ese estudio ya existe; None si no."""
     try:
         estudio = optuna.load_study(study_name="E3", storage=almacen)
@@ -155,7 +146,7 @@ def mejor_de_e3(clase_modelo, almacen: str) -> dict | None:
     return None
 
 
-def contar_intentos(estudio: optuna.Study, estado) -> int:
+def contar_intentos(estudio, estado):
     total = 0
     for intento in estudio.trials:
         if intento.state == estado:
@@ -163,8 +154,7 @@ def contar_intentos(estudio: optuna.Study, estado) -> int:
     return total
 
 
-def optimizar(clase_modelo, experimento: str, muestras: dict, pliegues, n_intentos: int,
-              semilla: int = RANDOM_SEED) -> optuna.Study:
+def optimizar(clase_modelo, experimento, muestras, pliegues, n_intentos, semilla=RANDOM_SEED):
     """Búsqueda de Optuna (TPE con semilla fija y pruning por mediana), guardada en SQLite."""
     almacen = almacen_optuna(clase_modelo)
     estudio = optuna.create_study(
@@ -202,13 +192,13 @@ def optimizar(clase_modelo, experimento: str, muestras: dict, pliegues, n_intent
     return estudio
 
 
-def reconstruir(clase_modelo, experimento: str, parametros: dict):
+def reconstruir(clase_modelo, experimento, parametros):
     """Vuelve a crear el pipeline y el modelo de unos parámetros de Optuna."""
     return proponer(optuna.trial.FixedTrial(parametros), clase_modelo, experimento)
 
 
 # --- Los cuatro experimentos ----------------------------------------------------
-def ejecutar_experimento(clase_modelo, experimento: str, muestras: dict, pliegues, n_intentos: int) -> dict:
+def ejecutar_experimento(clase_modelo, experimento, muestras, pliegues, n_intentos):
     """Ejecuta un experimento y devuelve un diccionario con el resultado y su resumen."""
     inicio = time.perf_counter()
     estudio = None
@@ -238,9 +228,8 @@ def ejecutar_experimento(clase_modelo, experimento: str, muestras: dict, pliegue
     return {"fila": fila, "resultado": resultado, "estudio": estudio, "pipeline": pipeline, "modelo": modelo}
 
 
-def ejecutar_modelo(clase_modelo, muestras: dict, pliegues, n_intentos: int,
-                    experimentos: list | None = None) -> dict:
-    """E1–E4 (o los indicados) de un modelo. Devuelve experimento -> salida de ejecutar_experimento."""
+def ejecutar_modelo(clase_modelo, muestras, pliegues, n_intentos, experimentos=None):
+    """E1–E4 (o los indicados) de un modelo. Devuelve un diccionario experimento → salida de ejecutar_experimento."""
     if experimentos is None:
         experimentos = list(EXPERIMENTOS.keys())
     salidas = {}
@@ -249,7 +238,7 @@ def ejecutar_modelo(clase_modelo, muestras: dict, pliegues, n_intentos: int,
     return salidas
 
 
-def entrenar_final(pipeline, modelo, muestras: dict) -> None:
+def entrenar_final(pipeline, modelo, muestras):
     """Reentrena con las 100 imágenes antes de evaluar el test externo (una sola vez)."""
     todas = []
     for muestra in muestras.values():

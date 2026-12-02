@@ -1,4 +1,4 @@
-"""Base común de los modelos supervisados por píxel (M5 KNN, M6 SVM, M7 Random Forest).
+"""Base común de los modelos supervisados por píxel (M3 GMM, M5 KNN, M6 SVM, M7 Random Forest).
 
 Se encarga de todo lo que comparten:
 
@@ -20,42 +20,28 @@ de M1. Si es False, se usa `umbral`.
 Con `paso_prediccion` = s > 1 se predice uno de cada s píxeles en cada eje y el
 mapa de probabilidad se amplía con interpolación bilineal.
 
-Cada modelo concreto solo implementa:
-
-- `entrenar(x, y)`: x es N×F float32 (estandarizada), y es N int32 (1 manzana, 0 fondo).
-- `probabilidad(x)`: para M×F float32, un array de M valores en [0, 1]
-  (mayor = más manzana).
-
-y añade sus propios parámetros a `params_por_defecto` y `rangos` con
-`combinar(...)`. Los parámetros de las características (ventanas, usar
-textura) y el umbral también los puede ajustar Optuna.
+Cada modelo concreto solo implementa `entrenar(x, y)` y `probabilidad(x)`
+(un valor entre 0 y 1 por fila de x, mayor = más manzana), y añade sus propios
+parámetros a `PARAMS_COMUNES` y `RANGOS_COMUNES`.
 """
-
-from __future__ import annotations
 
 import cv2
 import numpy as np
 
 from config import RANDOM_SEED
 from src.caracteristicas import vector
-from src.metricas.curvas import curves_from_histograms, score_histograms
+from src.metricas.curvas import curvas_desde_histogramas, histogramas_puntuacion
 from src.modelos.base import ModeloBase
 
-
-def combinar(comunes: dict, propios: dict) -> dict:
-    """Une dos diccionarios de parámetros (los propios tienen prioridad)."""
-    resultado = dict(comunes)
-    resultado.update(propios)
-    return resultado
-
-
-PARAMS_COMUNES = combinar(vector.PARAMS_POR_DEFECTO, {
+PARAMS_COMUNES = dict(vector.PARAMS_POR_DEFECTO)
+PARAMS_COMUNES.update({
     "pixeles_por_clase": 300,       # por clase y por imagen de entrenamiento
     "calibrar_umbral": True,
     "umbral": 0.5,                  # solo si calibrar_umbral es False
     "paso_prediccion": 1,
 })
-RANGOS_COMUNES = combinar(vector.RANGOS, {
+RANGOS_COMUNES = dict(vector.RANGOS)
+RANGOS_COMUNES.update({
     "calibrar_umbral": ("cat", (True, False)),
     "umbral": ("float", 0.2, 0.95, False),
 })
@@ -67,39 +53,33 @@ class ModeloPorPixel(ModeloBase):
     params_por_defecto = PARAMS_COMUNES
     rangos = RANGOS_COMUNES
 
-    def __init__(self, params: dict | None = None, post_params: dict | None = None):
+    def __init__(self, params=None, post_params=None):
         super().__init__(params, post_params)
         self.extractor = None
-        self.ultima_imagen = None
-        self.ultimo_mapa = None
         self.umbral_calibrado = None
 
     # --- lo que implementa cada modelo -----------------------------------------
-    def entrenar(self, x: np.ndarray, y: np.ndarray) -> None:
+    def entrenar(self, x, y):
         raise NotImplementedError
 
-    def probabilidad(self, x: np.ndarray) -> np.ndarray:
+    def probabilidad(self, x):
         raise NotImplementedError
 
     # --- común ------------------------------------------------------------------
-    def params_caracteristicas(self) -> dict:
-        params = {}
-        for clave in vector.PARAMS_POR_DEFECTO:
-            params[clave] = self.params[clave]
-        return params
-
-    def fit(self, imagenes, mascaras) -> "ModeloPorPixel":
+    def fit(self, imagenes, mascaras):
         generador = np.random.default_rng(RANDOM_SEED)
         indices = vector.muestrear_pixeles(mascaras, int(self.params["pixeles_por_clase"]), generador)
-        self.extractor = vector.ExtractorCaracteristicas(self.params_caracteristicas())
+        params_caracteristicas = {}
+        for clave in vector.PARAMS_POR_DEFECTO:
+            params_caracteristicas[clave] = self.params[clave]
+        self.extractor = vector.ExtractorCaracteristicas(params_caracteristicas)
         x, y = self.extractor.ajustar(imagenes, mascaras, indices)
         self.entrenar(x, y)
-        self.ultima_imagen = None
         if self.params["calibrar_umbral"]:
             self.calibrar(imagenes, mascaras, generador)
         return self
 
-    def calibrar(self, imagenes, mascaras, generador) -> None:
+    def calibrar(self, imagenes, mascaras, generador):
         """Umbral con mejor F1 en una muestra uniforme de píxeles de entrenamiento."""
         total_manzana = np.zeros(256, dtype=np.int64)
         total_fondo = np.zeros(256, dtype=np.int64)
@@ -108,15 +88,12 @@ class ModeloPorPixel(ModeloBase):
             indices = generador.choice(len(plana), PIXELES_CALIBRACION, replace=False)
             probabilidades = self.probabilidad(self.extractor.transform(imagen)[indices])
             niveles = np.clip(np.round(probabilidades * 255.0), 0, 255).astype(np.uint8)
-            histograma_manzana, histograma_fondo = score_histograms(niveles, plana[indices])
+            histograma_manzana, histograma_fondo = histogramas_puntuacion(niveles, plana[indices])
             total_manzana += histograma_manzana
             total_fondo += histograma_fondo
-        self.umbral_calibrado = curves_from_histograms(total_manzana, total_fondo)["best_f1_threshold"] / 255.0
+        self.umbral_calibrado = curvas_desde_histogramas(total_manzana, total_fondo)["umbral_mejor_f1"] / 255.0
 
-    def score_map(self, imagen) -> np.ndarray:
-        # predict y la evaluación piden el mapa de la misma imagen: se guarda el último
-        if imagen is self.ultima_imagen:
-            return self.ultimo_mapa
+    def score_map(self, imagen):
         if self.extractor is None:
             raise RuntimeError(f"{self.nombre}: llama a fit() antes de predecir.")
         alto, ancho = imagen.gris.shape
@@ -125,19 +102,16 @@ class ModeloPorPixel(ModeloBase):
         if paso <= 1:
             probabilidades = self.probabilidad(x).reshape(alto, ancho)
         else:
-            # Píxeles de una rejilla con separación `paso`; el resto se interpola
+            # Se predicen los píxeles de una rejilla con separación `paso` y el resto se interpola
             filas = np.arange(0, alto, paso)
             columnas = np.arange(0, ancho, paso)
             indices = (filas[:, None] * ancho + columnas[None, :]).ravel()
             rejilla = self.probabilidad(x[indices]).reshape(len(filas), len(columnas)).astype(np.float32)
             probabilidades = cv2.resize(rejilla, (ancho, alto), interpolation=cv2.INTER_LINEAR)
-        mapa = np.clip(np.round(probabilidades * 255.0), 0, 255).astype(np.uint8)
-        self.ultima_imagen = imagen
-        self.ultimo_mapa = mapa
-        return mapa
+        return np.clip(np.round(probabilidades * 255.0), 0, 255).astype(np.uint8)
 
-    def mascara_cruda(self, imagen) -> np.ndarray:
+    def mascara_cruda(self, mapa):
         umbral = float(self.params["umbral"])
         if self.params["calibrar_umbral"]:
             umbral = self.umbral_calibrado
-        return self.score_map(imagen) >= umbral * 255.0
+        return mapa >= umbral * 255.0

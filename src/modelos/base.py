@@ -1,38 +1,36 @@
-"""Interfaz común de los modelos (ESQUEMA_PROYECTO.md, §4).
+"""Interfaz común de los modelos.
 
-Cada modelo recibe imágenes ya preprocesadas (`ImagenProcesada`, con las
-representaciones `rgb`, `color` y `gris`) y devuelve:
+Cada modelo recibe imágenes ya preprocesadas (`ImagenProcesada`, con `rgb`,
+`color` y `gris`) e implementa:
 
-- `score_map`: mapa uint8 0–255, mayor = más probable manzana. Es lo que usan
-  las curvas ROC y PR (src/metricas/curvas.py trabaja con histogramas de 256
-  niveles).
-- `mascara_cruda`: decisión binaria del modelo, antes del postprocesado.
-- `predict`: `mascara_cruda` + postprocesado morfológico y de componentes.
+- `fit(imagenes, mascaras)`: lo que aprenda con las imágenes de train (por
+  defecto, nada).
+- `score_map(imagen)`: mapa uint8 0–255, mayor = más probable manzana. Es lo
+  que usan las curvas ROC y PR.
+- `mascara_cruda(mapa)`: decisión binaria a partir de ese mapa, antes del
+  postprocesado.
+
+`predecir(imagen)` junta los dos pasos y aplica el postprocesado; devuelve la
+máscara final y el mapa, para no calcular el mapa dos veces.
 
 Los hiperparámetros se guardan en dos diccionarios: `params` (del modelo) y
 `post` (del postprocesado). `espacio_busqueda(trial)` los propone para Optuna
-(E3 y E4) y `con_params` crea un modelo nuevo con esos valores.
+(E3 y E4).
 """
 
-from __future__ import annotations
-
-from typing import Any, Sequence
-
-import numpy as np
-
 from src.preprocesado import postprocesado
-from src.preprocesado.pipelines import ImagenProcesada, sugerir
+from src.preprocesado.pipelines import sugerir
 
 
 class ModeloBase:
     nombre = "base"
-    params_por_defecto: dict[str, Any] = {}
-    rangos: dict[str, tuple] = {}
-    # Parámetros del primer intento de Optuna (por defecto, los de params_por_defecto
-    # que tienen rango). Sirve para arrancar la búsqueda desde una configuración conocida.
-    params_iniciales_optuna: dict[str, Any] | None = None
+    params_por_defecto = {}
+    rangos = {}
+    # Parámetros del primer intento de Optuna. Si es None, se usan los de
+    # params_por_defecto que tienen rango: la búsqueda arranca de una configuración conocida.
+    params_iniciales_optuna = None
 
-    def __init__(self, params: dict | None = None, post_params: dict | None = None):
+    def __init__(self, params=None, post_params=None):
         self.params = dict(self.params_por_defecto)
         if params is not None:
             for clave, valor in params.items():
@@ -44,9 +42,10 @@ class ModeloBase:
             for clave, valor in post_params.items():
                 self.post[clave] = valor
 
-    # --- hiperparámetros -------------------------------------------------------
+    # --- hiperparámetros para Optuna -----------------------------------------------
     @classmethod
-    def espacio_busqueda(cls, trial: Any) -> tuple[dict, dict]:
+    def espacio_busqueda(cls, trial):
+        """Propone un valor para cada parámetro con rango (prefijo "modelo_") y del postprocesado ("post_")."""
         params = {}
         for clave, rango in cls.rangos.items():
             params[clave] = sugerir(trial, "modelo_" + clave, rango)
@@ -56,8 +55,8 @@ class ModeloBase:
         return params, post_params
 
     @classmethod
-    def intento_inicial(cls) -> dict[str, Any]:
-        """Primer intento de Optuna con los nombres que usa `espacio_busqueda`."""
+    def intento_inicial(cls):
+        """Primer intento de Optuna, con los mismos nombres que usa `espacio_busqueda`."""
         iniciales = cls.params_iniciales_optuna
         if iniciales is None:
             iniciales = {}
@@ -70,29 +69,22 @@ class ModeloBase:
             intento["post_" + clave] = valor
         return intento
 
-    def con_params(self, params: dict, post_params: dict | None = None) -> "ModeloBase":
-        nuevos_params = dict(self.params)
-        nuevos_params.update(params)
-        nuevo_post = dict(self.post)
-        if post_params is not None:
-            nuevo_post.update(post_params)
-        return type(self)(nuevos_params, nuevo_post)
-
-    # --- entrenamiento e inferencia -------------------------------------------
-    def fit(self, imagenes: Sequence[ImagenProcesada], mascaras: Sequence[np.ndarray]) -> "ModeloBase":
-        """Por defecto no aprende nada (modelos no supervisados)."""
+    # --- entrenamiento y predicción ------------------------------------------------
+    def fit(self, imagenes, mascaras):
+        """Por defecto no aprende nada."""
         return self
 
-    def score_map(self, imagen: ImagenProcesada) -> np.ndarray:
-        """Mapa uint8 H×W: mayor = más manzana."""
+    def score_map(self, imagen):
         raise NotImplementedError
 
-    def mascara_cruda(self, imagen: ImagenProcesada) -> np.ndarray:
-        """Máscara booleana H×W antes del postprocesado."""
+    def mascara_cruda(self, mapa):
         raise NotImplementedError
 
-    def predict(self, imagen: ImagenProcesada) -> np.ndarray:
-        return postprocesado.postprocesar(self.mascara_cruda(imagen), **self.post)
+    def predecir(self, imagen):
+        """Máscara postprocesada y mapa de puntuación de una imagen."""
+        mapa = self.score_map(imagen)
+        mascara = postprocesado.postprocesar(self.mascara_cruda(mapa), **self.post)
+        return mascara, mapa
 
-    def __repr__(self) -> str:
+    def __repr__(self):
         return f"{type(self).__name__}(params={self.params}, post={self.post})"
