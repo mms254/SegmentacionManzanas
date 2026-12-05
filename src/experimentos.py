@@ -23,8 +23,8 @@ los anteriores. Al terminar, la mejor configuración se vuelve a evaluar con
 Las búsquedas se guardan en resultados/modelos/optuna/<modelo>.db (SQLite, un
 estudio por experimento). Si el estudio ya existe, solo se ejecutan los
 intentos que falten hasta `n_intentos`, así que volver a ejecutar el notebook
-no repite horas de búsqueda. **Si se cambia el código de un modelo, hay que
-borrar su .db** para que la búsqueda se repita con el código nuevo.
+no repite horas de búsqueda. Si se cambia el código de un modelo, hay que
+borrar su .db para que la búsqueda se repita con el código nuevo.
 
 Aviso: E3 y E4 eligen los hiperparámetros con los mismos pliegues con los que
 se miden, así que su F1 es algo optimista. La medida limpia es el test externo.
@@ -90,6 +90,7 @@ def proponer(trial, clase_modelo, experimento):
 
 
 def describir_preprocesado(pipeline):
+    """Texto corto del preprocesado para las tablas, p. ej. «mediana · gris manzana»."""
     nombres = []
     for paso in pipeline.pasos:
         nombres.append(paso.nombre)
@@ -147,6 +148,7 @@ def mejor_de_e3(clase_modelo, almacen):
 
 
 def contar_intentos(estudio, estado):
+    """Número de intentos del estudio en un estado (completo, podado, en espera…)."""
     total = 0
     for intento in estudio.trials:
         if intento.state == estado:

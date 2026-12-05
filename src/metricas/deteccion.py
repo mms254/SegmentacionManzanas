@@ -1,36 +1,33 @@
 """Métricas por objeto: cuántas manzanas se encuentran, no cuántos píxeles se aciertan.
 
-Todo sale de las diapositivas de la asignatura:
-
-1. **Separar las manzanas** de la máscara real y de la predicha con watershed
-   sobre la transformada de distancia (Tema 5, «Segmentación Watershed»), con
-   `separar_manzanas` del postprocesado. Así dos manzanas que se tocan cuentan
-   como dos. Con `separar=False` se usan solo las componentes conexas.
-2. **IoU** entre cada manzana real y cada predicha (Tema 5, «Métricas»):
-   IoU = |A ∩ B| / |A ∪ B| = TP / (TP + FP + FN), aplicado a los píxeles de
-   las dos manzanas en vez de a dos cajas.
-3. **Emparejar** una manzana predicha con una real si su IoU ≥ 0,5. Como en la
-   supresión de no máximos (Tema 6), las parejas se recorren de mayor a menor
-   IoU y cada manzana se usa una sola vez. Con umbral ≥ 0,5 el emparejamiento
-   es además único: si IoU(P, R) > 0,5, más de la mitad de P está dentro de R,
-   y eso solo puede pasar con una manzana real.
-4. **Detección**: cada pareja es un verdadero positivo, cada manzana predicha
+1. Separar las manzanas de la máscara real y de la predicha. La medida
+   principal usa las componentes conexas (8-vecindad). Como variante se usa
+   watershed sobre la transformada de distancia (`separar_manzanas` del
+   postprocesado), que separa las manzanas que se tocan. El watershed no siempre
+   corta igual la máscara real y la predicha, y con manzanas de r ≈ 12 px eso
+   basta para romper parejas: una predicción casi perfecta (la máscara real
+   erosionada 2 px) baja de F1 0,63 a 0,43 al usarlo. Por eso es la variante y
+   no la medida principal.
+2. IoU entre cada manzana real y cada predicha:
+   IoU = |A ∩ B| / |A ∪ B| = TP / (TP + FP + FN), con los píxeles de las dos manzanas.
+3. Emparejar una manzana predicha con una real si su IoU ≥ 0,5. Las parejas
+   se recorren de mayor a menor IoU y cada manzana se usa una sola vez. Con un
+   umbral ≥ 0,5 el emparejamiento es además único: si IoU(P, R) > 0,5, más de la
+   mitad de P está dentro de R, y eso solo puede pasar con una manzana real.
+   Como el umbral es arbitrario, también se mide el F1 con umbrales de 0,1 a 0,9.
+4. Detección: cada pareja es un verdadero positivo, cada manzana predicha
    sin pareja un falso positivo y cada real sin pareja un falso negativo. Con
-   ellos se calculan precisión, recall y F1 (las fórmulas del Tema 5, ahora
-   contando manzanas en vez de píxeles).
-5. **Conteo**: error = nº predicho − nº real en cada imagen. Su media en valor
-   absoluto es la distancia Manhattan (Tema 7) entre los vectores de conteo
-   dividida por el número de imágenes; la media con signo dice si el modelo
-   cuenta de más (> 0) o de menos (< 0).
-6. **Contornos**: distancia de Hausdorff (Tema 5) entre el contorno de cada
-   manzana real y el de su pareja predicha: la mayor distancia de un punto de un
-   contorno al punto más cercano del otro, en los dos sentidos. El contorno se
-   obtiene con el gradiente morfológico interior (máscara − erosión, Tema 4) y
-   las distancias con la transformada de distancia (Tema 5).
+   ellos se calculan la precisión, el recall y el F1 de manzanas.
+5. Conteo: error = nº predicho − nº real en cada imagen. Se da su media en
+   valor absoluto (MAE) y con signo (sesgo: > 0 si el modelo cuenta de más).
+6. Contornos: distancia de Hausdorff entre el contorno de cada manzana real
+   y el de su pareja predicha: la mayor distancia de un punto de un contorno al
+   punto más cercano del otro, en los dos sentidos. El contorno es el gradiente
+   morfológico interior (máscara − erosión) y las distancias salen de la
+   transformada de distancia.
 
-El HD95 (percentil 95 en vez del máximo) no aparece en las diapositivas, así
-que no se usa. Las distancias están en píxeles de la imagen que se pase (en la
-evaluación, la resolución original, donde una manzana tiene r ≈ 12 px).
+Las distancias están en píxeles de la imagen que se pase (en la evaluación, la
+resolución original, donde una manzana tiene r ≈ 12 px).
 """
 
 import copy
@@ -43,16 +40,24 @@ from src.metricas.pixel import dividir, metricas_pixel
 from src.preprocesado.postprocesado import separar_manzanas
 
 UMBRAL_IOU = 0.5
+UMBRALES_CURVA = (0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9)
 METRICAS_OBJETO = ("f1_obj", "precision_obj", "recall_obj", "mae_conteo", "sesgo_conteo",
-                   "iou_parejas", "hausdorff", "f1_pixel")
+                   "iou_parejas", "hausdorff", "f1_obj_ws", "mae_conteo_ws", "f1_pixel")
+
+
+def media_o_nan(valores):
+    if len(valores) == 0:
+        return float("nan")
+    return float(np.mean(valores))
 
 
 # --- 1. Separar las manzanas ----------------------------------------------------
-def etiquetar_manzanas(mascara, separar=True, fraccion_nucleo=0.5):
+def etiquetar_manzanas(mascara, separar=False, fraccion_nucleo=0.5):
     """Imagen de etiquetas (0 = fondo, 1..n = manzanas) y número de manzanas n.
 
-    Con `separar=True` se usa el watershed de `separar_manzanas`; si no, las
-    componentes conexas (8-vecindad). Las etiquetas se renumeran 1..n sin huecos.
+    Con `separar=False` se usan las componentes conexas (8-vecindad); con
+    `separar=True`, el watershed de `separar_manzanas`. Las etiquetas se
+    renumeran 1..n sin huecos.
     """
     mascara = np.asarray(mascara, dtype=bool)
     if separar:
@@ -111,9 +116,16 @@ def emparejar(iou, umbral=UMBRAL_IOU):
 
 # --- 6. Contornos y distancia de Hausdorff --------------------------------------
 def contorno(mascara):
-    """Píxeles del borde interior: máscara − erosión 3×3 (gradiente morfológico interior)."""
+    """Píxeles del borde interior: máscara − erosión 3×3 (gradiente morfológico interior).
+
+    Se añade un marco de ceros antes de erosionar: OpenCV trata lo que queda
+    fuera de la imagen como primer plano al erosionar, y sin el marco una
+    manzana que toca el borde del recorte perdería esa parte del contorno (y una
+    región de un solo píxel no tendría contorno).
+    """
     mascara = np.asarray(mascara, dtype=np.uint8)
-    erosionada = cv2.erode(mascara, np.ones((3, 3), np.uint8))
+    con_marco = cv2.copyMakeBorder(mascara, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=0)
+    erosionada = cv2.erode(con_marco, np.ones((3, 3), np.uint8))[1:-1, 1:-1]
     return (mascara > 0) & (erosionada == 0)
 
 
@@ -173,14 +185,15 @@ def hausdorff_pareja(etiquetas_reales, real, cuadro_real, etiquetas_predichas, p
 
 
 # --- Métricas de una imagen -----------------------------------------------------
-def metricas_objeto(verdad, prediccion, umbral_iou=UMBRAL_IOU, separar=True, fraccion_nucleo=0.5):
+def metricas_objeto(verdad, prediccion, umbral_iou=UMBRAL_IOU, separar=False, fraccion_nucleo=0.5):
     """Métricas por objeto de una imagen (máscaras booleanas de la misma forma).
 
-    Devuelve un diccionario con el número de manzanas reales y predichas, los
-    verdaderos y falsos positivos y negativos de manzanas, precisión, recall y
-    F1 de detección, el error de conteo, y el IoU y la distancia de Hausdorff
-    medios de las parejas (NaN si no hay parejas). `suma_iou` y
-    `suma_hausdorff` sirven para promediar por pareja al juntar imágenes.
+    Devuelve el número de manzanas reales y predichas, los verdaderos y falsos
+    positivos y negativos de manzanas, la precisión, el recall y el F1 de
+    detección, el error de conteo, y el IoU y la distancia de Hausdorff medios de
+    las parejas (NaN si no hay parejas). `suma_iou` y `suma_hausdorff` sirven
+    para promediar por pareja al juntar imágenes. `iou` es la matriz de IoU, para
+    poder emparejar con otros umbrales sin recalcularla.
     """
     verdad = np.asarray(verdad, dtype=bool)
     prediccion = np.asarray(prediccion, dtype=bool)
@@ -225,6 +238,7 @@ def metricas_objeto(verdad, prediccion, umbral_iou=UMBRAL_IOU, separar=True, fra
         "hausdorff_max": hausdorff_max,
         "suma_iou": suma_iou,
         "suma_hausdorff": suma_hausdorff,
+        "iou": iou,
     }
     if tp > 0:
         fila["iou_parejas"] = suma_iou / tp
@@ -232,10 +246,38 @@ def metricas_objeto(verdad, prediccion, umbral_iou=UMBRAL_IOU, separar=True, fra
     return fila
 
 
-# --- Varias imágenes ------------------------------------------------------------
-def fila_de_imagen(verdad, prediccion, **opciones):
-    """Métricas por objeto de una imagen más su F1 de píxel (y tp, fp, fn de píxel para sumarlos)."""
-    fila = metricas_objeto(verdad, prediccion, **opciones)
+def clave_umbral(umbral):
+    """Sufijo de las columnas de la curva: 0,3 → "u30"."""
+    return "u" + str(int(round(umbral * 100)))
+
+
+def fila_de_imagen(verdad, prediccion):
+    """Todas las medidas por objeto de una imagen, para guardarlas en una fila.
+
+    - Medida principal: componentes conexas e IoU ≥ 0,5.
+    - Variante con watershed (sufijo `_ws`).
+    - Verdaderos y falsos positivos y negativos con cada umbral de UMBRALES_CURVA
+      (sufijo `_u10` … `_u90`), para la curva de sensibilidad al umbral.
+    - El F1 de píxel y la matriz de confusión de píxel, para sumarla al juntar imágenes.
+    """
+    principal = metricas_objeto(verdad, prediccion, separar=False)
+    iou = principal.pop("iou")
+    fila = dict(principal)
+    for umbral in UMBRALES_CURVA:
+        tp = len(emparejar(iou, umbral))
+        sufijo = clave_umbral(umbral)
+        fila["tp_obj_" + sufijo] = tp
+        fila["fp_obj_" + sufijo] = principal["n_predichas"] - tp
+        fila["fn_obj_" + sufijo] = principal["n_reales"] - tp
+
+    watershed = metricas_objeto(verdad, prediccion, separar=True)
+    fila["n_reales_ws"] = watershed["n_reales"]
+    fila["n_predichas_ws"] = watershed["n_predichas"]
+    fila["tp_obj_ws"] = watershed["tp_obj"]
+    fila["fp_obj_ws"] = watershed["fp_obj"]
+    fila["fn_obj_ws"] = watershed["fn_obj"]
+    fila["error_conteo_ws"] = watershed["error_conteo"]
+
     pixel = metricas_pixel(verdad, prediccion)
     fila["f1_pixel"] = pixel["f1"]
     fila["tp_pixel"] = pixel["tp"]
@@ -244,6 +286,7 @@ def fila_de_imagen(verdad, prediccion, **opciones):
     return fila
 
 
+# --- Varias imágenes ------------------------------------------------------------
 def resumir_objetos(filas):
     """Junta las filas de varias imágenes.
 
@@ -255,6 +298,9 @@ def resumir_objetos(filas):
     tp = 0
     fp = 0
     fn = 0
+    tp_ws = 0
+    fp_ws = 0
+    fn_ws = 0
     suma_iou = 0.0
     suma_hausdorff = 0.0
     hausdorff_max = float("nan")
@@ -262,20 +308,27 @@ def resumir_objetos(filas):
     fp_pixel = 0
     fn_pixel = 0
     errores = []
+    errores_absolutos = []
+    errores_absolutos_ws = []
     for fila in filas:
-        tp_pixel += fila.get("tp_pixel", 0)
-        fp_pixel += fila.get("fp_pixel", 0)
-        fn_pixel += fila.get("fn_pixel", 0)
         tp += fila["tp_obj"]
         fp += fila["fp_obj"]
         fn += fila["fn_obj"]
+        tp_ws += fila["tp_obj_ws"]
+        fp_ws += fila["fp_obj_ws"]
+        fn_ws += fila["fn_obj_ws"]
+        tp_pixel += fila["tp_pixel"]
+        fp_pixel += fila["fp_pixel"]
+        fn_pixel += fila["fn_pixel"]
         suma_iou += fila["suma_iou"]
         suma_hausdorff += fila["suma_hausdorff"]
         maximo_fila = fila["hausdorff_max"]
-        if not np.isnan(maximo_fila) and (np.isnan(hausdorff_max) or maximo_fila > hausdorff_max):
-            hausdorff_max = maximo_fila
+        if not np.isnan(maximo_fila):
+            if np.isnan(hausdorff_max) or maximo_fila > hausdorff_max:
+                hausdorff_max = maximo_fila
         errores.append(fila["error_conteo"])
-    errores = np.asarray(errores, dtype=np.float64)
+        errores_absolutos.append(abs(fila["error_conteo"]))
+        errores_absolutos_ws.append(abs(fila["error_conteo_ws"]))
     resumen = {
         "tp_obj": tp,
         "fp_obj": fp,
@@ -283,12 +336,14 @@ def resumir_objetos(filas):
         "precision_obj": dividir(tp, tp + fp),
         "recall_obj": dividir(tp, tp + fn),
         "f1_obj": dividir(2 * tp, 2 * tp + fp + fn),
-        "mae_conteo": float(np.mean(np.abs(errores))) if len(errores) > 0 else float("nan"),
-        "sesgo_conteo": float(np.mean(errores)) if len(errores) > 0 else float("nan"),
+        "mae_conteo": media_o_nan(errores_absolutos),
+        "sesgo_conteo": media_o_nan(errores),
         "iou_parejas": float("nan"),
         "hausdorff": float("nan"),
         "hausdorff_max": hausdorff_max,
-        # F1 de píxel con la matriz de confusión sumada, como en validacion_cruzada (si las filas la traen)
+        "f1_obj_ws": dividir(2 * tp_ws, 2 * tp_ws + fp_ws + fn_ws),
+        "mae_conteo_ws": media_o_nan(errores_absolutos_ws),
+        # F1 de píxel con la matriz de confusión sumada, como en validacion_cruzada
         "f1_pixel": dividir(2 * tp_pixel, 2 * tp_pixel + fp_pixel + fn_pixel),
     }
     if tp > 0:
@@ -297,26 +352,20 @@ def resumir_objetos(filas):
     return resumen
 
 
-def metricas_objeto_imagenes(verdades, predicciones, ids=None, variedades=None, **opciones):
-    """Métricas por objeto de una lista de imágenes (por ejemplo, el test externo).
-
-    Devuelve (filas, resumen): una fila por imagen y el resumen de todas, más
-    `f1_obj_<variedad>` y `mae_conteo_<variedad>` si se dan las variedades.
-    `opciones` se pasa a `metricas_objeto` (umbral_iou, separar, fraccion_nucleo).
-    """
-    filas = []
-    for k in range(len(verdades)):
-        fila = {}
-        if ids is not None:
-            fila["id_imagen"] = ids[k]
-        if variedades is not None:
-            fila["variedad"] = variedades[k]
-        fila.update(fila_de_imagen(verdades[k], predicciones[k], **opciones))
-        filas.append(fila)
-    resumen = resumir_objetos(filas)
-    if variedades is not None:
-        resumen.update(resumen_por_variedad(filas))
-    return filas, resumen
+def curva_umbral(filas):
+    """F1 de manzanas con cada umbral de IoU de UMBRALES_CURVA, juntando las filas de varias imágenes."""
+    curva = []
+    for umbral in UMBRALES_CURVA:
+        sufijo = clave_umbral(umbral)
+        tp = 0
+        fp = 0
+        fn = 0
+        for fila in filas:
+            tp += fila["tp_obj_" + sufijo]
+            fp += fila["fp_obj_" + sufijo]
+            fn += fila["fn_obj_" + sufijo]
+        curva.append((umbral, dividir(2 * tp, 2 * tp + fp + fn)))
+    return curva
 
 
 def resumen_por_variedad(filas):
@@ -334,6 +383,27 @@ def resumen_por_variedad(filas):
     return resultado
 
 
+def metricas_objeto_imagenes(verdades, predicciones, ids=None, variedades=None):
+    """Métricas por objeto de una lista de imágenes (por ejemplo, el test externo).
+
+    Devuelve (filas, resumen): una fila por imagen y el resumen de todas, más
+    `f1_obj_<variedad>` y `mae_conteo_<variedad>` si se dan las variedades.
+    """
+    filas = []
+    for k in range(len(verdades)):
+        fila = {}
+        if ids is not None:
+            fila["id_imagen"] = ids[k]
+        if variedades is not None:
+            fila["variedad"] = variedades[k]
+        fila.update(fila_de_imagen(verdades[k], predicciones[k]))
+        filas.append(fila)
+    resumen = resumir_objetos(filas)
+    if variedades is not None:
+        resumen.update(resumen_por_variedad(filas))
+    return filas, resumen
+
+
 # --- Validación cruzada ---------------------------------------------------------
 class ResultadoObjetos:
     def __init__(self):
@@ -342,14 +412,14 @@ class ResultadoObjetos:
         self.por_pliegue = {}    # métrica → lista con un valor por pliegue
 
 
-def objetos_validacion_cruzada(pipeline, modelo, muestras, pliegues, **opciones):
+def objetos_validacion_cruzada(pipeline, modelo, muestras, pliegues):
     """Métricas por objeto con los mismos pliegues y el mismo flujo que `validacion_cruzada`.
 
     En cada pliegue se ajustan copias del preprocesado y del modelo con sus 80
     imágenes y se predicen las 20 de validación a resolución original (con
-    `ajustar` y `predecir` de src/evaluacion.py, sin cambiarlos). Cada imagen
-    se predice con el modelo que no la ha visto. El resumen da la media ±
-    desviación de los pliegues y el resultado por variedad.
+    `ajustar` y `predecir` de src/evaluacion.py). Cada imagen se predice con el
+    modelo que no la ha visto. El resumen da la media ± desviación de los
+    pliegues y el resultado por variedad.
     """
     resultado = ResultadoObjetos()
     for metrica in METRICAS_OBJETO:
@@ -369,7 +439,7 @@ def objetos_validacion_cruzada(pipeline, modelo, muestras, pliegues, **opciones)
             muestra = muestras[id_imagen]
             prediccion, _, _ = predecir(pipeline_pliegue, modelo_pliegue, muestra)
             fila = {"pliegue": numero_pliegue, "id_imagen": id_imagen, "variedad": muestra.variedad}
-            fila.update(fila_de_imagen(muestra.mascara_original, prediccion, **opciones))
+            fila.update(fila_de_imagen(muestra.mascara_original, prediccion))
             filas_pliegue.append(fila)
 
         resumen_pliegue = resumir_objetos(filas_pliegue)
@@ -383,4 +453,3 @@ def objetos_validacion_cruzada(pipeline, modelo, muestras, pliegues, **opciones)
         resultado.resumen[metrica + "_std"] = float(np.nanstd(valores))
     resultado.resumen.update(resumen_por_variedad(resultado.filas))
     return resultado
-

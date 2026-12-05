@@ -1,6 +1,6 @@
 """M2: agrupamiento K-means del color de cada imagen (`cv2.kmeans`).
 
-Es un modelo **no supervisado**: no usa las máscaras. Para cada imagen:
+Es un modelo no supervisado: no usa las máscaras. Para cada imagen:
 
 1. Cada píxel se describe con los 3 canales de `imagen.color` (RGB en P0, Lab
    en P7), el gris del preprocesado multiplicado por `peso_gris` y,
@@ -76,6 +76,7 @@ class KMeans(ModeloBase):
         return centroides
 
     def score_map(self, imagen):
+        """Agrupa los píxeles de la imagen y puntúa cada uno según lo cerca que está de un grupo de manzana."""
         alto, ancho = imagen.gris.shape
         x = self.caracteristicas(imagen)
         centroides = self.agrupar(x)

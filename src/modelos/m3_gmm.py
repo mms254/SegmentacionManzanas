@@ -1,6 +1,6 @@
 """M3: mezcla de gaussianas (GMM) ajustada con EM, por píxel, con `cv2.ml.EM`.
 
-Es un modelo **supervisado por píxel**: el muestreo, las características
+Es un modelo supervisado por píxel: el muestreo, las características
 (color + gris + textura LBP + Sobel, estandarizadas), la calibración del umbral
 y el mapa de puntuación los hace `ModeloPorPixel` (src/modelos/por_pixel.py).
 
@@ -9,7 +9,7 @@ Cómo funciona
 Es un clasificador generativo: en vez de buscar una frontera entre clases
 (SVM) o votar (KNN, Random Forest), modela cómo son los píxeles de cada clase.
 
-- `entrenar`: se ajustan **dos** mezclas de gaussianas con el algoritmo EM,
+- `entrenar`: se ajustan dos mezclas de gaussianas con el algoritmo EM,
   una con los píxeles de manzana (`x[y == 1]`) y otra con los de
   fondo (`x[y == 0]`). Cada mezcla aproxima la densidad p(x | clase) como una
   suma ponderada de gaussianas: el fondo necesita más componentes que la
@@ -146,6 +146,7 @@ class GMM(ModeloPorPixel):
         self.parametros_fondo = None
 
     def entrenar(self, x, y):
+        """Ajusta una mezcla para los píxeles de manzana y otra para los de fondo."""
         covarianza = self.params["covarianza"]
         iteraciones = int(self.params["iteraciones"])
         x_manzana = x[y == 1]
@@ -159,6 +160,7 @@ class GMM(ModeloPorPixel):
         self.parametros_fondo = ParametrosMezcla(self.mezcla_fondo)
 
     def probabilidad(self, x):
+        """P(manzana | x) con la razón de verosimilitudes de las dos mezclas, por bloques para no gastar memoria."""
         if self.parametros_manzana is None:
             raise RuntimeError(f"{self.nombre}: llama a fit() antes de predecir.")
         resultado = np.empty(len(x), dtype=np.float32)

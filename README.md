@@ -1,9 +1,9 @@
 # Segmentación clásica de manzanas
 
-Proyecto de Visión por Computador I para segmentar manzanas en imágenes de campo
-con técnicas tradicionales de procesamiento de imagen y aprendizaje clásico.
-El diseño y las fases del trabajo están descritos en
-[ESQUEMA_PROYECTO.md](./ESQUEMA_PROYECTO.md).
+Segmentación de manzanas en imágenes de huerto con técnicas tradicionales de
+procesamiento de imagen y aprendizaje clásico, sin redes neuronales profundas.
+El diseño y las fases del trabajo, con lo que se hizo y lo que se descartó,
+están en [ESQUEMA_PROYECTO.md](./ESQUEMA_PROYECTO.md).
 
 ## Fase 0: datos, métricas y EDA
 
@@ -11,8 +11,8 @@ El loader de `src/datos/loader.py` empareja imágenes y máscaras por nombre,
 convierte las imágenes BGR de OpenCV a RGB, binariza las máscaras con el umbral
 `>127` y guarda una caché local `.npy` en `.cache/`.
 El test lo forman imágenes nuevas que se entregan aparte, así que las 100
-imágenes son el conjunto de desarrollo y se usa **validación cruzada de 5
-pliegues** (`pliegues_estratificados`, `N_FOLDS = 5` en `config.py`): 5 pliegues de 20
+imágenes son el conjunto de desarrollo y se usa validación cruzada de 5
+pliegues (`pliegues_estratificados`, `N_FOLDS = 5` en `config.py`): 5 pliegues de 20
 imágenes, por imagen, estratificados por variedad y con semilla fija. Cada
 imagen se valida una sola vez y cada pliegue tiene 13–14 amarillas y 6–7 rojas.
 `img_000`–`img_065` son amarillas (66) y `img_066`–`img_099` rojas (34),
@@ -25,11 +25,11 @@ comprobado midiendo el color de las máscaras.
 - `src/metricas/objeto.py`: componentes conexas con área, radio, circularidad y
   solidez normalizadas respecto a un disco digital (métricas por manzana).
 - `src/preprocesado/color.py`: canales de color, distancia circular del matiz al
-  rojo, candidatos a "gris de manzana" y retroproyección del histograma 2D.
-  Las reutilizará el preprocesado (P5/P6).
+  rojo, candidatos a "gris de manzana" y retroproyección del histograma 2D,
+  que reutiliza el preprocesado.
 - `src/caracteristicas/textura.py`: desviación local, Sobel, Laplaciana de la
-  Gaussiana, LBP, contraste LBP y retroproyección de códigos LBP (características
-  para los modelos supervisados).
+  Gaussiana, LBP, contraste LBP y retroproyección de códigos LBP, que usan los
+  modelos supervisados.
 - `src/preprocesado/ruido.py`: estimación de ruido (Immerkær, sal y pimienta) y
   simulación de ruido para el experimento de robustez.
 
@@ -110,7 +110,7 @@ explica y justifica cada paso: ablación P0–P6 con M1, aporte de cada paso al
 gris de manzana (de donde salen P7 y P8), transformaciones de contraste, pesos
 de Cr y Cb, efecto del postprocesado y robustez de los filtros al ruido
 sintético. Las tablas (CSV y Markdown) y figuras se guardan en
-`resultados/preprocesado/`. Para ejecutarlo desde la terminal (≈4 min):
+`resultados/preprocesado/`. Para ejecutarlo desde la terminal (≈5 min):
 
 ```powershell
 .\.venv-project\Scripts\jupyter-nbconvert.exe --to notebook --execute --inplace experimentos/preprocesado.ipynb
@@ -138,14 +138,14 @@ así que E4 no puede quedar por debajo de E3 en la búsqueda. Todos los modelos
 [`experimentos/modelos.ipynb`](./experimentos/modelos.ipynb), y sus resultados
 en `resultados/modelos/`.
 
-**Búsquedas guardadas.** Cada búsqueda se guarda en
-`resultados/modelos/optuna/<modelo>.db` (SQLite, un estudio por experimento) y
-se versiona. Al volver a ejecutar el notebook solo se ejecutan los intentos
-que falten, así que no se repiten las ≈ 9 horas de búsqueda de KNN, SVM y
-Random Forest; con las búsquedas ya guardadas, el notebook completo tarda
-≈ 20 minutos (E1, E2 y la reevaluación de las mejores configuraciones). **Si cambias el código de un modelo, borra su
-`.db`** para que se repita su búsqueda, y haz commit solo del `.db` de tu
-modelo para no pisar los de los demás.
+Cada búsqueda se guarda en `resultados/modelos/optuna/<modelo>.db` (SQLite, un
+estudio por experimento) y se versiona. Al volver a ejecutar el notebook solo
+se ejecutan los intentos que falten, así que no se repiten las ≈ 9 horas de
+búsqueda de KNN, SVM y Random Forest; con las búsquedas ya guardadas, el
+notebook completo tarda alrededor de una hora (E1, E2 y la reevaluación de las
+mejores configuraciones). Si cambias el código de un modelo, borra su `.db`
+para que se repita su búsqueda, y haz commit solo del `.db` de tu modelo para
+no pisar los de los demás.
 
 ### Cómo añadir un modelo
 
@@ -170,10 +170,10 @@ salidas = ejecutar_modelo(MiModelo, muestras, pliegues, n_intentos=0, experiment
 
 4. Añadirla a `MODELOS_A_EJECUTAR` en el notebook de modelos para E1–E4.
 
-### Modelos supervisados por píxel (M5–M7)
+### Modelos supervisados por píxel (M3 y M5–M7)
 
-`src/modelos/por_pixel.py` define `ModeloPorPixel`, la base común de KNN, SVM y
-Random Forest. Se encarga de:
+`src/modelos/por_pixel.py` define `ModeloPorPixel`, la base común de la mezcla
+de gaussianas, el KNN, la SVM y el Random Forest. Se encarga de:
 
 - Muestrear los píxeles de entrenamiento: `pixeles_por_clase` de manzana y de
   fondo de cada imagen, para que ni el fondo ni las imágenes con muchas
@@ -206,3 +206,36 @@ umbraliza (umbral calibrado en train, Otsu o fijo). Una evaluación tarda ≈ 40
 Nota: `cv2.ml` no está en OpenCV 5, por eso `requirements.txt` fija
 `opencv-python<5`. Si tu entorno tiene la 5, reinstala con
 `pip install -r requirements.txt`.
+
+## Fase 3: métricas por objeto y test externo
+
+- `src/metricas/deteccion.py`: métricas por manzana. Separa las manzanas de la
+  máscara real y de la predicha (componentes conexas; como variante, watershed
+  sobre la transformada de distancia), las empareja si su IoU ≥ 0,5 y da la
+  precisión, el recall y el F1 de manzanas, el error de conteo (MAE y sesgo),
+  el IoU medio de las parejas y la distancia de Hausdorff entre contornos.
+  También da el F1 de manzanas con umbrales de IoU de 0,1 a 0,9, porque con
+  manzanas de r ≈ 12 px un borde de 2 px ya baja mucho el IoU.
+- [`experimentos/metricas_objeto.ipynb`](./experimentos/metricas_objeto.ipynb):
+  comprobaciones de las métricas y métricas por objeto de la mejor
+  configuración (E4) de cada modelo en validación cruzada. Resultados en
+  `resultados/metricas_objeto/`.
+- `src/test_externo.py` y [`experimentos/test.ipynb`](./experimentos/test.ipynb):
+  evaluación final en `manzanas_test_set/` (30 imágenes). Cada modelo se
+  reentrena con las 100 imágenes de desarrollo con su mejor configuración de E4
+  (leída del `.db`, sin lanzar búsquedas) y predice el test una sola vez.
+  Resultados en `resultados/test/`. No se debe cambiar ningún modelo ni
+  hiperparámetro a partir de estos resultados.
+
+- `src/metricas/estadistica.py` y
+  [`experimentos/estadistica.ipynb`](./experimentos/estadistica.ipynb): test de
+  rangos con signo de Wilcoxon (aproximación normal con corrección de empates y
+  de continuidad, en NumPy y `math.erfc`) sobre el F1 de cada imagen, con
+  corrección de Holm por comparaciones múltiples. Compara los modelos entre sí
+  en validación cruzada y en el test, y E1, E2 y E4 de cada modelo. Resultados
+  en `resultados/estadistica/`.
+
+Hay que ejecutar `metricas_objeto.ipynb` (≈16 min) antes que `test.ipynb`
+(≈5 min), que compara las métricas por objeto del test con las de validación
+cruzada, y los dos antes que `estadistica.ipynb` (≈8 min), que usa el F1 por
+imagen que guardan.

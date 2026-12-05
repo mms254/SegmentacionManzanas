@@ -165,6 +165,7 @@ class Retroproyeccion:
         self.probabilidad = None
 
     def fit(self, imagenes_rgb, mascaras):
+        """Acumula los histogramas 2D de manzana y de fondo de las imágenes de entrenamiento."""
         tamano = [self.bins, self.bins]
         manzana = np.zeros(tamano, dtype=np.float64)
         fondo = np.zeros(tamano, dtype=np.float64)
@@ -182,6 +183,7 @@ class Retroproyeccion:
         return self
 
     def transform(self, imagen_rgb):
+        """Sustituye cada píxel por P(manzana | color), escalada a 0–255."""
         if self.probabilidad is None:
             raise RuntimeError("Llama a fit() antes de transform().")
         convertida = cv2.cvtColor(imagen_rgb, CONVERSIONES[self.espacio_color])

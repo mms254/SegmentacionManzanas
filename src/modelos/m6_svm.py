@@ -1,6 +1,6 @@
 """M6: máquina de vectores soporte (SVM) por píxel, con `cv2.ml.SVM`.
 
-Es un modelo **supervisado por píxel**: el muestreo, las características
+Es un modelo supervisado por píxel: el muestreo, las características
 (color + gris + textura LBP + Sobel, estandarizadas), la calibración del umbral
 y el mapa de puntuación los hace `ModeloPorPixel` (src/modelos/por_pixel.py).
 
@@ -12,7 +12,7 @@ Cómo funciona
   el espacio de características puede ser curva. `C` penaliza los errores de
   entrenamiento (C grande = ajusta más, riesgo de sobreajuste) y `gamma` fija
   el alcance de cada vector soporte (gamma grande = fronteras muy locales).
-- `probabilidad`: la SVM da la **distancia con signo al hiperplano**
+- `probabilidad`: la SVM da la distancia con signo al hiperplano
   (`RAW_OUTPUT`), no una probabilidad. Se pasa por una sigmoide
   p = 1 / (1 + exp(−d)): d = 0 (en la frontera) → 0,5; d grande → 1. Es una
   transformación monótona, así que no cambia las curvas ROC/PR y el umbral de
@@ -20,8 +20,8 @@ Cómo funciona
 
 Signo de la salida cruda
 ------------------------
-OpenCV ordena las etiquetas y la salida cruda es **positiva para la clase
-con la etiqueta menor** (el fondo, 0), al revés de lo que se esperaría. Para
+OpenCV ordena las etiquetas y la salida cruda es positiva para la clase
+con la etiqueta menor (el fondo, 0), al revés de lo que se esperaría. Para
 no depender de ese detalle, tras entrenar se comprueba con las propias
 muestras de entrenamiento qué signo corresponde a «manzana» y se guarda en
 `self.signo`.
@@ -95,6 +95,7 @@ class SVM(ModeloPorPixel):
         return params, post_params
 
     def entrenar(self, x, y):
+        """Entrena la SVM y averigua qué signo de su salida corresponde a manzana."""
         x = np.ascontiguousarray(x, dtype=np.float32)
         y = y.astype(np.int32)
         self.svm = cv2.ml.SVM_create()
@@ -128,6 +129,7 @@ class SVM(ModeloPorPixel):
         return resultado
 
     def probabilidad(self, x):
+        """Sigmoide de la distancia al hiperplano: 0,5 en la frontera."""
         if self.svm is None:
             raise RuntimeError(f"{self.nombre}: llama a fit() antes de predecir.")
         distancia = np.clip(self.distancia(x), -30.0, 30.0)

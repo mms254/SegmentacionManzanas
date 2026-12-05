@@ -30,6 +30,7 @@ class Pliegue:
 
 
 def leer_imagen(ruta, modo):
+    """Lee una imagen con OpenCV en el modo indicado (color o gris)."""
     # np.fromfile + imdecode funciona también con rutas con tildes en Windows
     imagen = cv2.imdecode(np.fromfile(ruta, dtype=np.uint8), modo)
     if imagen is None:
@@ -38,6 +39,7 @@ def leer_imagen(ruta, modo):
 
 
 def leer_con_cache(ruta, ruta_cache, modo):
+    """Lee la imagen del .npy de la caché si existe; si no, la decodifica (en RGB si es en color) y la guarda."""
     if ruta_cache.is_file():
         return np.load(ruta_cache)
     imagen = leer_imagen(ruta, modo)

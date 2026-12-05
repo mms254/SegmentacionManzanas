@@ -1,6 +1,6 @@
 """M4: segmentación por Mean Shift (`cv2.pyrMeanShiftFiltering`), por imagen.
 
-Es un modelo **por imagen**, como M2 (K-means): cada imagen se segmenta en
+Es un modelo por imagen, como M2 (K-means): cada imagen se segmenta en
 regiones sin usar etiquetas. Solo el umbral "calibrado" usa las máscaras de
 train, igual que el método "calibrado" de M1.
 
@@ -151,6 +151,7 @@ class MeanShift(ModeloBase):
         return self
 
     def umbral(self, mapa):
+        """Umbral del método elegido (calibrado, Otsu o fijo) más el desplazamiento."""
         metodo = self.params["metodo_umbral"]
         offset = float(self.params["offset"])
         if metodo == "calibrado":

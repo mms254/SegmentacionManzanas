@@ -99,6 +99,7 @@ class Pipeline:
         self.retroproyeccion = None
 
     def filtrar(self, imagen_rgb):
+        """Aplica los pasos (filtros, contraste) en orden."""
         for paso in self.pasos:
             imagen_rgb = paso.aplicar(imagen_rgb)
         return imagen_rgb
@@ -114,6 +115,7 @@ class Pipeline:
         return self
 
     def aplicar(self, imagen_rgb):
+        """Imagen filtrada, en su espacio de color y su canal gris."""
         rgb = self.filtrar(imagen_rgb)
         conversion = CONVERSIONES[self.espacio_color]
         if conversion is None:

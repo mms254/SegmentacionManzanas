@@ -29,11 +29,13 @@ METODOS = ("calibrado", "fijo", "otsu", "iterativo", "multiotsu", "adaptativo", 
 
 
 def umbral_otsu(gris):
+    """Umbral de Otsu: el que maximiza la varianza entre las dos clases del histograma."""
     umbral, _ = cv2.threshold(gris, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     return float(umbral)
 
 
 def umbral_iterativo(gris, tolerancia=0.5, max_iteraciones=100):
+    """Umbral iterativo: T = media de las medias de las dos clases, repetido hasta que T deja de cambiar."""
     histograma = np.bincount(gris.ravel(), minlength=256).astype(np.float64)
     niveles = np.arange(256, dtype=np.float64)
     umbral = np.sum(histograma * niveles) / np.sum(histograma)
@@ -88,6 +90,7 @@ def umbrales_multiotsu(gris):
 
 
 def media_y_desviacion_local(gris, ventana):
+    """Media y desviación típica en una ventana alrededor de cada píxel (para los umbrales locales)."""
     datos = gris.astype(np.float64)
     media = cv2.boxFilter(datos, -1, (ventana, ventana), borderType=cv2.BORDER_REFLECT)
     media_cuadrados = cv2.boxFilter(datos * datos, -1, (ventana, ventana), borderType=cv2.BORDER_REFLECT)
@@ -156,6 +159,7 @@ class Umbralizacion(ModeloBase):
         return imagen.gris
 
     def umbral(self, gris):
+        """Umbral del método elegido: un número para los globales y un mapa H×W para los locales."""
         metodo = self.params["metodo"]
         offset = float(self.params["offset"])
         if metodo == "calibrado":

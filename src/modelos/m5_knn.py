@@ -1,6 +1,6 @@
 """M5: K vecinos más cercanos (KNN) por píxel, con `cv2.ml.KNearest`.
 
-Es un modelo **supervisado por píxel**: toda la preparación (muestreo de
+Es un modelo supervisado por píxel: toda la preparación (muestreo de
 píxeles balanceado, vector de características estandarizado, calibración del
 umbral y mapa de puntuación) la hace `ModeloPorPixel` (src/modelos/por_pixel.py).
 Aquí solo se define cómo se entrena y cómo se puntúa un píxel.
@@ -13,7 +13,7 @@ Cómo funciona
   distancia euclídea sobre las características ya estandarizadas, por eso la
   estandarización es imprescindible: sin ella dominaría la de mayor rango.
 - `probabilidad`: para cada píxel se buscan sus `k` vecinos más cercanos y la
-  puntuación es la **fracción de vecinos que son manzana** (entre 0 y 1). Si
+  puntuación es la fracción de vecinos que son manzana (entre 0 y 1). Si
   `ponderar` es True, cada vecino pesa 1 / distancia, así que los más cercanos
   cuentan más.
 
@@ -71,6 +71,7 @@ class KNN(ModeloPorPixel):
         self.k_efectivo = None
 
     def entrenar(self, x, y):
+        """KNN no aprende parámetros: guarda las muestras de entrenamiento con su etiqueta."""
         self.vecinos = cv2.ml.KNearest_create()
         self.vecinos.setAlgorithmType(cv2.ml.KNEAREST_BRUTE_FORCE)
         self.vecinos.setIsClassifier(True)
@@ -79,6 +80,7 @@ class KNN(ModeloPorPixel):
         self.k_efectivo = int(min(int(self.params["k"]), len(x)))
 
     def probabilidad(self, x):
+        """Fracción de los k vecinos que son manzana (ponderada por 1/distancia si `ponderar`), por bloques."""
         if self.vecinos is None:
             raise RuntimeError(f"{self.nombre}: llama a fit() antes de predecir.")
         resultado = np.empty(len(x), dtype=np.float32)

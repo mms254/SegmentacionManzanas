@@ -79,6 +79,7 @@ def rellenar_huecos(mascara, area_max):
 
 
 def postprocesar(mascara, apertura=3, cierre=5, huecos_max=200, area_min=20, circularidad_min=0.0):
+    """Aplica los cuatro pasos del postprocesado; un tamaño de 1 o 0 desactiva el paso."""
     resultado = np.asarray(mascara, dtype=bool).astype(np.uint8)
     if apertura > 1:
         resultado = cv2.morphologyEx(resultado, cv2.MORPH_OPEN, elemento_eliptico(apertura))

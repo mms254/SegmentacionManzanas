@@ -1,6 +1,6 @@
 """M7: Random Forest por píxel, con `cv2.ml.RTrees`.
 
-Es un modelo **supervisado por píxel**: el muestreo, las características
+Es un modelo supervisado por píxel: el muestreo, las características
 (color + gris + textura LBP + Sobel), la calibración del umbral y el mapa de
 puntuación los hace `ModeloPorPixel` (src/modelos/por_pixel.py).
 
@@ -12,8 +12,8 @@ Cómo funciona
   descorrelaciona los árboles y hace que su voto conjunto sea más estable que
   el de uno solo (Breiman, 2001). `profundidad` y `min_muestras` limitan lo que
   puede memorizar cada árbol.
-- `probabilidad`: la puntuación es la **fracción de árboles que votan
-  manzana** (`DTREES_PREDICT_SUM` suma las etiquetas 0/1 de los árboles). Con
+- `probabilidad`: la puntuación es la fracción de árboles que votan
+  manzana (`DTREES_PREDICT_SUM` suma las etiquetas 0/1 de los árboles). Con
   pocos árboles la puntuación toma pocos valores distintos (con 20, solo 21),
   lo que hace más tosca la calibración del umbral y las curvas ROC/PR; por
   eso el valor por defecto es 50.
@@ -80,6 +80,7 @@ class RandomForest(ModeloPorPixel):
         self.n_arboles = None
 
     def entrenar(self, x, y):
+        """Construye el bosque con `cv2.ml.RTrees`, sin validación cruzada ni poda internas."""
         x = np.ascontiguousarray(x, dtype=np.float32)
         n_caracteristicas = x.shape[1]
         variables = int(self.params["variables_nodo"])
@@ -101,6 +102,7 @@ class RandomForest(ModeloPorPixel):
         self.n_arboles = int(self.params["arboles"])
 
     def probabilidad(self, x):
+        """Fracción de árboles que votan manzana, por bloques."""
         if self.bosque is None:
             raise RuntimeError(f"{self.nombre}: llama a fit() antes de predecir.")
         resultado = np.empty(len(x), dtype=np.float32)

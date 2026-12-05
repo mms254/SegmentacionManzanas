@@ -9,14 +9,14 @@ Se encarga de todo lo que comparten:
    `probabilidad(x)` y lo convierte en un mapa uint8 0–255.
 3. `mascara_cruda`: probabilidad ≥ umbral.
 
-**Umbral.** El modelo se entrena con tantos píxeles de manzana como de fondo,
+Umbral. El modelo se entrena con tantos píxeles de manzana como de fondo,
 pero en la imagen solo hay ≈ 4 % de manzana, así que con un umbral de 0,5
 marca demasiado. Si `calibrar_umbral` es True (por defecto), tras entrenar se
 predice una muestra uniforme de píxeles de entrenamiento (con la proporción
 real de manzana) y se elige el umbral con mejor F1, como el método "calibrado"
 de M1. Si es False, se usa `umbral`.
 
-**Coste.** Predecir los ≈ 230 000 píxeles de cada imagen puede ser lento (KNN).
+Coste. Predecir los ≈ 230 000 píxeles de cada imagen puede ser lento (KNN).
 Con `paso_prediccion` = s > 1 se predice uno de cada s píxeles en cada eje y el
 mapa de probabilidad se amplía con interpolación bilineal.
 
@@ -67,6 +67,7 @@ class ModeloPorPixel(ModeloBase):
 
     # --- común ------------------------------------------------------------------
     def fit(self, imagenes, mascaras):
+        """Muestrea píxeles, calcula y estandariza sus características, entrena y calibra el umbral."""
         generador = np.random.default_rng(RANDOM_SEED)
         indices = vector.muestrear_pixeles(mascaras, int(self.params["pixeles_por_clase"]), generador)
         params_caracteristicas = {}
@@ -94,6 +95,7 @@ class ModeloPorPixel(ModeloBase):
         self.umbral_calibrado = curvas_desde_histogramas(total_manzana, total_fondo)["umbral_mejor_f1"] / 255.0
 
     def score_map(self, imagen):
+        """Probabilidad de manzana de cada píxel, como mapa uint8 0–255."""
         if self.extractor is None:
             raise RuntimeError(f"{self.nombre}: llama a fit() antes de predecir.")
         alto, ancho = imagen.gris.shape
