@@ -6,7 +6,7 @@
    postprocesado), que separa las manzanas que se tocan. El watershed no siempre
    corta igual la máscara real y la predicha, y con manzanas de r ≈ 12 px eso
    basta para romper parejas: una predicción casi perfecta (la máscara real
-   erosionada 2 px) baja de F1 0,63 a 0,43 al usarlo. Por eso es la variante y
+   erosionada 2 px) baja de F1 0,77 a 0,71 al usarlo. Por eso es la variante y
    no la medida principal.
 2. IoU entre cada manzana real y cada predicha:
    IoU = |A ∩ B| / |A ∪ B| = TP / (TP + FP + FN), con los píxeles de las dos manzanas.
