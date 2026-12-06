@@ -239,3 +239,24 @@ Hay que ejecutar `metricas_objeto.ipynb` (≈16 min) antes que `test.ipynb`
 (≈5 min), que compara las métricas por objeto del test con las de validación
 cruzada, y los dos antes que `estadistica.ipynb` (≈8 min), que usa el F1 por
 imagen que guardan.
+
+## Exploración de las predicciones con FiftyOne
+
+[`experimentos/fiftyone.ipynb`](./experimentos/fiftyone.ipynb) carga las 130
+imágenes en [FiftyOne](https://docs.voxel51.com/) con su anotación y el mapa de
+errores de cada modelo (aciertos, falsos positivos y manzanas sin detectar),
+junto con el F1 de píxel, el F1 de manzanas y el error de conteo de cada imagen,
+para revisar las predicciones imagen a imagen y filtrarlas. No forma parte del
+sistema de segmentación. FiftyOne instala dependencias que el proyecto no usa
+(entre ellas scikit-learn), así que va en un entorno aparte:
+
+```powershell
+py -3.12 -m venv .venv-fiftyone
+.\.venv-fiftyone\Scripts\python.exe -m pip install -r requirements-fiftyone.txt
+.\.venv-fiftyone\Scripts\python.exe -m ipykernel install --sys-prefix --name fiftyone-manzanas --display-name "Python (fiftyone-manzanas)"
+```
+
+Necesita los resultados de `estadistica.ipynb`, `metricas_objeto.ipynb` y
+`test.ipynb`. La primera ejecución tarda ≈20 min, porque reentrena cada modelo en
+los pliegues y en desarrollo completo; los mapas se guardan en
+`.cache/fiftyone/` y las siguientes ejecuciones tardan segundos.

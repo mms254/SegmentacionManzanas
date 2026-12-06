@@ -1,0 +1,8 @@
+# Entorno aparte (.venv-fiftyone) solo para experimentos/fiftyone.ipynb: FiftyOne trae
+# dependencias que el sistema de segmentación no usa (entre ellas scikit-learn)
+fiftyone
+numpy>=2.0
+opencv-python>=4.8,<5
+optuna>=4.0
+ipykernel>=6.0
+nbconvert>=7.0
