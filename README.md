@@ -43,7 +43,7 @@ comprobado midiendo el color de las máscaras.
 - `src/caracteristicas/textura.py`: desviación local, Sobel, Laplaciana de la
   Gaussiana, LBP, contraste LBP y retroproyección de códigos LBP. Los modelos
   supervisados usan la desviación local, Sobel y la retroproyección LBP.
-- `src/preprocesado/ruido.py`: estimación de ruido (Immerkær, sal y pimienta) y
+- `src/preprocesado/ruido.py`: estimación de ruido (gaussiano y sal y pimienta) y
   simulación de ruido para el experimento de robustez.
 
 ## Entorno de ejecución
@@ -80,8 +80,10 @@ textura (LBP, Sobel, desviación local) · tamaño y forma de las manzanas (y el
 anotaciones incompletas · conclusiones. Las figuras y tablas se guardan también
 en `resultados/eda/` para la memoria.
 
-El dataset debe estar en `dataset_manzanas/`, con las subcarpetas `imagenes/`
-y `mascaras/`.
+Los datos no se incluyen en la entrega. El dataset debe estar en
+`dataset_manzanas/` y el test externo en `manzanas_test_set/`, los dos dentro
+de la carpeta del proyecto (junto a `config.py`) y con las subcarpetas
+`imagenes/` y `mascaras/`.
 
 Para cargar el dataset y recorrer los pliegues desde Python:
 
@@ -141,7 +143,7 @@ validación cruzada de 5 pliegues:
 | E3 | P0 | Optuna (modelo + postprocesado) |
 | E4 | ajustable (gris estándar/manzana/ponderado/retroproyección, filtro, gamma) | Optuna (preprocesado + modelo + postprocesado) |
 
-Optuna (TPE con semilla fija y *pruning* por mediana tras cada pliegue)
+Optuna (TPE con semilla fija y poda por la mediana tras cada pliegue)
 maximiza el F1 medio de los pliegues; `OPTUNA_INTENTOS` en `config.py` fija el
 número de intentos. El primer intento es siempre una configuración de
 referencia (`params_iniciales_optuna` del modelo), para que la búsqueda parta
