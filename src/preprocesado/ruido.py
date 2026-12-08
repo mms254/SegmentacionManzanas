@@ -7,12 +7,12 @@ reales; la simulación, en el experimento de robustez del preprocesado.
 import cv2
 import numpy as np
 
-# Máscara laplaciana de suma cero de Immerkær (1996)
+# Máscara laplaciana de suma cero
 MASCARA_IMMERKAER = np.array([[1, -2, 1], [-2, 4, -2], [1, -2, 1]], dtype=np.float64)
 
 
 def estimar_ruido_gaussiano(gris):
-    """σ del ruido gaussiano (Immerkær, 1996).
+    """σ del ruido gaussiano.
 
     Se convoluciona con una máscara laplaciana de suma cero: en las zonas
     suaves la respuesta es casi solo ruido. σ = sqrt(π/2) · Σ|I * N| / (6 (W−2)(H−2)).
@@ -34,7 +34,7 @@ def fraccion_ruido_impulsivo(gris, diferencia=80):
 
 
 def anadir_sal_y_pimienta(imagen, cantidad, generador):
-    """Pone a 0 o a 255 (en todos los canales) una fracción `cantidad` de los píxeles."""
+    """Pone a 0 o a 255 (en todos los canales) una fracción 'cantidad' de los píxeles."""
     ruidosa = np.array(imagen, copy=True)
     posiciones = generador.random(imagen.shape[:2]) < cantidad
     valores = generador.choice(np.array([0, 255], dtype=imagen.dtype), size=int(posiciones.sum()))

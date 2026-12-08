@@ -13,16 +13,16 @@ opcional y una corrección gamma opcional (notebook de preprocesado). Como
 incluye la opción de E3, E4 puede llegar como mínimo a lo mismo que E3.
 
 Optuna maximiza el F1 medio de los 5 pliegues. El primer intento es siempre la
-configuración de referencia (ver `ModeloBase.intento_inicial`), para que la
+configuración de referencia (ver 'ModeloBase.intento_inicial'), para que la
 búsqueda parta de lo que ya se sabe que funciona. En E4 se prueba además la
 mejor configuración de E3 (gris estándar sin filtros). Tras cada pliegue informa
-del F1 acumulado y el *pruner* corta los intentos que van claramente peor que
+del F1 acumulado y la poda por la mediana corta los intentos que van claramente peor que
 los anteriores. Al terminar, la mejor configuración se vuelve a evaluar con
-`validacion_cruzada` para obtener todas las métricas.
+'validacion_cruzada' para obtener todas las métricas.
 
 Las búsquedas se guardan en resultados/modelos/optuna/<modelo>.db (SQLite, un
 estudio por experimento). Si el estudio ya existe, solo se ejecutan los
-intentos que falten hasta `n_intentos`, así que volver a ejecutar el notebook
+intentos que falten hasta 'n_intentos', así que volver a ejecutar el notebook
 no repite horas de búsqueda. Si se cambia el código de un modelo, hay que
 borrar su .db para que la búsqueda se repita con el código nuevo.
 
@@ -52,7 +52,7 @@ EXPERIMENTOS = {
 optuna.logging.set_verbosity(optuna.logging.WARNING)
 
 
-# --- Propuestas de Optuna -------------------------------------------------------
+# Propuestas de Optuna
 def proponer_preprocesado(trial):
     """Preprocesado ajustable de E4: tipo de gris, filtro opcional y gamma opcional."""
     pasos = []
@@ -99,7 +99,7 @@ def describir_preprocesado(pipeline):
     return " + ".join(nombres) + " · gris " + pipeline.gris
 
 
-# --- Evaluación por pliegues con pruning ----------------------------------------
+# Evaluación por pliegues con poda
 def f1_de_pliegue(pipeline, modelo, muestras, pliegue):
     """F1 de un pliegue (matriz de confusión sumada de sus imágenes de validación)."""
     entrenamiento = []
@@ -199,7 +199,7 @@ def reconstruir(clase_modelo, experimento, parametros):
     return proponer(optuna.trial.FixedTrial(parametros), clase_modelo, experimento)
 
 
-# --- Los cuatro experimentos ----------------------------------------------------
+# Los cuatro experimentos
 def ejecutar_experimento(clase_modelo, experimento, muestras, pliegues, n_intentos):
     """Ejecuta un experimento y devuelve un diccionario con el resultado y su resumen."""
     inicio = time.perf_counter()

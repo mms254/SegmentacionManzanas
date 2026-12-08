@@ -1,7 +1,7 @@
 """Transformaciones de contraste e iluminación.
 
 Las imágenes en color se modifican solo en su luminosidad (L* de Lab) para no
-alterar el color, que es lo que separa la manzana del fondo (EDA, sección 5).
+alterar el color, que es lo que separa la manzana del fondo.
 Entrada y salida: uint8 RGB o de un canal.
 """
 
@@ -47,7 +47,7 @@ def ecualizacion_histograma(imagen):
 
 
 def clahe(imagen, limite=2.0, rejilla=8):
-    """CLAHE (Zuiderveld, 1994) sobre L*: ecualiza por regiones y limita el
+    """CLAHE sobre L*: ecualiza por regiones y limita el
     contraste para no amplificar el ruido; útil con zonas de sol y de sombra."""
     operador = cv2.createCLAHE(clipLimit=float(limite), tileGridSize=(int(rejilla), int(rejilla)))
     return cambiar_luminosidad(imagen, operador.apply(luminosidad(imagen)))

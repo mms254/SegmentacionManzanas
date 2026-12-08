@@ -1,20 +1,20 @@
 """M1: umbralización sobre un canal.
 
-Trabaja sobre `ImagenProcesada.gris`: el gris estándar en P0–P4 y el "gris de
-manzana" en P5–P6. La manzana es la clase clara (por encima del umbral).
+Trabaja sobre 'ImagenProcesada.gris': el gris estándar en P0–P4 y el "gris de
+manzana" o la retroproyección en P5–P8. La manzana es la clase clara (por encima del umbral).
 
 Métodos:
 - "calibrado": umbral global aprendido en train, el que da el mejor F1 con los
   píxeles de entrenamiento (único método supervisado).
-- "fijo": umbral global dado a mano, `umbral_fijo`.
-- "otsu": umbral global que maximiza la varianza entre clases (Otsu, 1979).
+- "fijo": umbral global dado a mano, 'umbral_fijo'.
+- "otsu": umbral global que maximiza la varianza entre clases.
 - "iterativo": umbral global iterativo, T = (μ_bajo + μ_alto)/2 hasta converger.
 - "multiotsu": Otsu con tres clases; la manzana es la clase más clara.
 - "adaptativo": umbral local = media de la ventana + offset.
 - "niblack": T = m + k·s en la ventana.
-- "sauvola": T = m·(1 + k·(s/R − 1)), R = 128 (Sauvola y Pietikäinen, 2000).
+- "sauvola": T = m·(1 + k·(s/R − 1)), R = 128.
 
-`offset` desplaza el umbral (en niveles de gris).
+'offset' desplaza el umbral (en niveles de gris).
 """
 
 import cv2

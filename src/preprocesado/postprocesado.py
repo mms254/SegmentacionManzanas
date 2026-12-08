@@ -2,17 +2,17 @@
 
 1. Apertura morfológica: quita píxeles sueltos y puentes finos (hierba, ruido).
 2. Cierre morfológico: rellena huecos pequeños dentro de la manzana (brillos).
-3. Relleno de huecos: rellena los huecos interiores de hasta `huecos_max`
+3. Relleno de huecos: rellena los huecos interiores de hasta 'huecos_max'
    píxeles. Muchas manzanas amarillas se detectan como anillos, porque su
-   centro sobreexpuesto pierde el color (notebook de preprocesado, sección 5).
-4. Componentes conexas: se descartan las de área menor que `area_min` (manzanas
-   lejanas no anotadas, EDA §10) y las poco redondas (circularidad normalizada
-   respecto a un disco digital por debajo de `circularidad_min`: hierbas y
+   centro sobreexpuesto pierde el color.
+4. Componentes conexas: se descartan las de área menor que 'area_min' (manzanas
+   lejanas no anotadas) y las poco redondas (circularidad normalizada
+   respecto a un disco digital por debajo de 'circularidad_min': hierbas y
    tallos iluminados, alargados e irregulares).
 
-`separar_manzanas` (watershed sobre la transformada de distancia) separa las
-manzanas que se tocan, para las métricas por objeto: ≈ 17 % de las manzanas
-están fusionadas (EDA §8).
+'separar_manzanas' (watershed sobre la transformada de distancia) separa las
+manzanas que se tocan. Lo probamos en las métricas por objeto, pero no se usa
+por defecto porque bajaba el F1 de manzanas.
 
 Los tamaños están en píxeles a la escala de trabajo (0,5), donde r ≈ 6 px.
 """
@@ -61,7 +61,7 @@ def filtrar_componentes(mascara, area_min=0, circularidad_min=0.0):
 
 
 def rellenar_huecos(mascara, area_max):
-    """Rellena los huecos interiores (zonas de fondo rodeadas de máscara) de hasta `area_max` píxeles.
+    """Rellena los huecos interiores (zonas de fondo rodeadas de máscara) de hasta 'area_max' píxeles.
 
     Los huecos son las componentes del fondo que no tocan el borde de la imagen.
     El fondo se etiqueta con 4-vecindad, la complementaria de la 8-vecindad de la máscara.
@@ -94,7 +94,7 @@ def separar_manzanas(mascara, fraccion_nucleo=0.5):
     """Watershed sobre la transformada de distancia: etiqueta cada manzana.
 
     En cada componente, los núcleos son los píxeles cuya distancia al fondo es al
-    menos `fraccion_nucleo` × la distancia máxima de esa componente. Cada núcleo
+    menos 'fraccion_nucleo' × la distancia máxima de esa componente. Cada núcleo
     es una semilla y el watershed reparte el resto de píxeles. Devuelve una
     imagen de etiquetas int32 (0 = fondo).
     """

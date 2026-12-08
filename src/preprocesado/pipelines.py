@@ -1,14 +1,14 @@
 """Configuraciones de preprocesado P0…P8.
 
-Una configuración es una cadena de pasos `imagen RGB → imagen RGB` (filtros y
+Una configuración es una cadena de pasos 'imagen RGB → imagen RGB' (filtros y
 contraste) seguida de dos representaciones que usan los modelos:
 
-- `color`: la imagen en el espacio de color de la configuración (RGB o Lab),
+- 'color': la imagen en el espacio de color de la configuración (RGB o Lab),
   para los modelos que trabajan con vectores de color.
-- `gris`: un único canal uint8 para los modelos de un canal (umbralización).
+- 'gris': un único canal uint8 para los modelos de un canal (umbralización).
   Puede ser el gris estándar, el "gris de manzana" (Cr + 255 − Cb)/2, el gris
   ponderado peso·Cr + (1 − peso)·(255 − Cb) o la retroproyección del
-  histograma Cr–Cb aprendida en train (EDA, sección 6).
+  histograma Cr–Cb aprendida en train.
 """
 
 import cv2
@@ -18,7 +18,7 @@ from src.preprocesado.contraste import clahe
 from src.preprocesado.filtros import filtro_bilateral, filtro_gaussiano, filtro_media, filtro_mediana
 
 # Rangos de búsqueda de Optuna (E4), por nombre de paso. Las ventanas están en
-# píxeles a la escala de trabajo (0,5), donde una manzana tiene r ≈ 6 px: por eso
+# píxeles a la escala de trabajo (0,5), donde una manzana tiene r ≈ 6 px. Por eso
 # no se pasa de 7–9 px, o el filtro mezclaría la manzana con las hojas.
 # Formato: ("int", mínimo, máximo, paso) | ("float", mínimo, máximo, logarítmico) | ("cat", opciones)
 RANGOS = {
@@ -45,7 +45,7 @@ CONVERSIONES = {
 
 
 def sugerir(trial, nombre, rango):
-    """Pide a Optuna un valor dentro de `rango`."""
+    """Pide a Optuna un valor dentro de 'rango'."""
     tipo = rango[0]
     if tipo == "int":
         return trial.suggest_int(nombre, rango[1], rango[2], step=rango[3])
@@ -71,7 +71,7 @@ class Paso:
 
 
 class ImagenProcesada:
-    """Lo que reciben los modelos: la imagen filtrada (`rgb`), en su espacio de color (`color`) y su `gris`."""
+    """Lo que reciben los modelos: la imagen filtrada ('rgb'), en su espacio de color ('color') y su 'gris'."""
 
     def __init__(self, rgb, color, gris):
         self.rgb = rgb
@@ -82,8 +82,8 @@ class ImagenProcesada:
 class Pipeline:
     """Configuración de preprocesado: pasos + espacio de color + tipo de gris.
 
-    `gris` puede ser "estandar", "manzana", "ponderado" o "retroproyeccion".
-    La retroproyección se aprende con `fit` sobre las imágenes de train.
+    'gris' puede ser "estandar", "manzana", "ponderado" o "retroproyeccion".
+    La retroproyección se aprende con 'fit' sobre las imágenes de train.
     """
 
     def __init__(self, id, descripcion, pasos=None, espacio_color="RGB", gris="estandar", bins=32, peso_cr=0.5):
@@ -138,7 +138,7 @@ class Pipeline:
         return ImagenProcesada(rgb, color, gris)
 
 
-# --- Configuraciones con sus parámetros por defecto ------------------------------
+# Configuraciones con sus parámetros por defecto
 def paso_bilateral():
     return Paso("bilateral", filtro_bilateral, {"d": 7, "sigma_color": 40.0, "sigma_espacio": 5.0})
 
@@ -160,7 +160,7 @@ def configuraciones():
     todas["P6"] = Pipeline("P6", "Bilateral + CLAHE + Lab + retroproyección Cr–Cb",
                            [paso_bilateral(), paso_clahe()], espacio_color="Lab", gris="retroproyeccion")
     # Bases para los modelos: solo la transformación de color, sin filtros ni CLAHE,
-    # que no aportan nada sobre el gris de manzana (notebook de preprocesado, §4)
+    # que no aportan nada sobre el gris de manzana (notebook de preprocesado)
     todas["P7"] = Pipeline("P7", "Lab + gris de manzana, sin filtros", espacio_color="Lab", gris="manzana")
     todas["P8"] = Pipeline("P8", "Lab + retroproyección Cr–Cb, sin filtros", espacio_color="Lab", gris="retroproyeccion")
     return todas
