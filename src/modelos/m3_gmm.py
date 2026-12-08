@@ -1,48 +1,17 @@
-"""M3: mezcla de gaussianas (GMM) ajustada con EM, por píxel, con 'cv2.ml.EM'.
+"""M3: mezcla de gaussianas (GMM) por píxel, con 'cv2.ml.EM'.
 
-Es un modelo supervisado por píxel. El muestreo, las características
-(color + gris + textura LBP + Sobel, estandarizadas), la calibración del umbral
-y el mapa de puntuación los hace 'ModeloPorPixel' (src/modelos/por_pixel.py).
+El muestreo, las características y la calibración del umbral los hace
+'ModeloPorPixel' (src/modelos/por_pixel.py). Aquí se ajusta una mezcla con los
+píxeles de manzana y otra con los de fondo, que necesita más componentes porque
+junta hojas al sol y en sombra, cielo, tronco y hierba. La puntuación es
+P(manzana | x) con priors iguales, porque el muestreo ya está balanceado, y el
+desequilibrio real lo corrige la calibración del umbral.
 
-Cómo funciona:
-Es un clasificador generativo: en vez de buscar una frontera entre clases
-(SVM) o votar (KNN, Random Forest), modela cómo son los píxeles de cada clase.
-
-- 'entrenar': se ajustan dos mezclas de gaussianas con el algoritmo EM,
-  una con los píxeles de manzana ('x[y == 1]') y otra con los de
-  fondo ('x[y == 0]'). Cada mezcla aproxima la densidad p(x | clase) como una
-  suma ponderada de gaussianas: el fondo necesita más componentes que la
-  manzana porque mezcla hojas al sol, hojas en sombra, cielo, tronco y hierba.
-  EM alterna dos pasos hasta converger: E (probabilidad de que cada píxel
-  venga de cada componente) y M (nuevas medias, covarianzas y pesos).
-- 'probabilidad': razón de verosimilitudes con priors iguales,
-
-      P(manzana | x) = p(x | manzana) / (p(x | manzana) + p(x | fondo))
-                     = 1 / (1 + exp(log p(x | fondo) - log p(x | manzana)))
-
-  Se usan priors iguales porque el muestreo toma tantos píxeles de manzana como
-  de fondo. El desequilibrio real (≈ 4 % de manzana) lo corrige la
-  calibración del umbral de 'ModeloPorPixel'.
-
-Log-verosimilitud:
-'cv2.ml.EM.predict2' da la log-verosimilitud, pero de una sola muestra por
-llamada, y una imagen tiene ≈ 230 000 píxeles. Por eso se calcula con NumPy a
-partir de los parámetros que ha aprendido EM ('getMeans', 'getCovs',
-'getWeights'):
-
-    log p(x) = log Σ_k π_k · N(x; μ_k, Σ_k)
-
-Se comprobó que coincide con 'predict2' con covarianza diagonal y completa.
-Con covarianza esférica OpenCV usa log σ² en lugar de d x log σ² en el
-determinante; aquí se usa la fórmula correcta.
-
-Hiperparámetros:
-- 'componentes_manzana', 'componentes_fondo': nº de gaussianas de cada mezcla.
-- 'covarianza': "esferica" (σ²·I, la más rígida), "diagonal" (una varianza
-  por característica) o "completa" (con correlaciones; la más flexible pero
-  con más parámetros que estimar).
-- 'iteraciones': máximo de iteraciones de EM.
-- Heredados: ventanas, 'usar_textura', 'pixeles_por_clase', umbral.
+La log-verosimilitud se calcula con NumPy a partir de los parámetros de EM
+('getMeans', 'getCovs', 'getWeights'), porque 'predict2' solo acepta una muestra
+por llamada. Coincide con 'predict2' con covarianza diagonal y completa. Con
+covarianza esférica OpenCV usa log σ² en lugar de d x log σ² en el determinante,
+y aquí se usa la fórmula correcta.
 """
 
 import cv2

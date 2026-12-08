@@ -1,41 +1,21 @@
 """M7: Random Forest por píxel, con 'cv2.ml.RTrees'.
 
-Es un modelo supervisado por píxel. El muestreo, las características
-(color + gris + textura LBP + Sobel), la calibración del umbral y el mapa de
-puntuación los hace 'ModeloPorPixel' (src/modelos/por_pixel.py).
-
-Cómo funciona:
-- 'entrenar': construye 'arboles' árboles de decisión. Cada árbol se entrena
-  con una muestra con reemplazo (bootstrap) de los píxeles y, en cada nodo,
-  solo considera 'variables_nodo' características elegidas al azar; eso
-  descorrelaciona los árboles y hace que su voto conjunto sea más estable que
-  el de uno solo. 'profundidad' y 'min_muestras' limitan lo que
-  puede memorizar cada árbol.
-- 'probabilidad': la puntuación es la fracción de árboles que votan
-  manzana ('DTREES_PREDICT_SUM' suma las etiquetas 0/1 de los árboles). Con
-  pocos árboles la puntuación toma pocos valores distintos (con 20, solo 21),
-  lo que hace más tosca la calibración del umbral y las curvas ROC/PR; por
-  eso el valor por defecto es 50.
+El muestreo, las características y la calibración del umbral los hace
+'ModeloPorPixel' (src/modelos/por_pixel.py). La puntuación es la fracción de
+árboles que votan manzana ('DTREES_PREDICT_SUM'). Con pocos árboles toma pocos
+valores distintos (con 20, solo 21) y la calibración del umbral queda tosca,
+por eso por defecto hay 50.
 
 Detalles de OpenCV:
-- 'setCVFolds(0)': por defecto OpenCV hace validación cruzada interna y poda
-  los árboles, lo que es lento y innecesario en un bosque. Se desactiva.
-- Las etiquetas se pasan como 'int32', así que OpenCV hace clasificación (no
-  regresión).
-- OpenCV usa su generador aleatorio global: se fija con 'cv2.setRNGSeed' antes
-  de entrenar para que los resultados se puedan repetir.
+- 'setCVFolds(0)' desactiva la validación cruzada interna y la poda de cada
+  árbol, que son lentas e innecesarias en un bosque.
+- Las etiquetas se pasan como int32 para que haga clasificación y no regresión.
+- La semilla se fija con 'cv2.setRNGSeed' antes de entrenar, porque OpenCV usa
+  su generador aleatorio global.
 
-Hiperparámetros:
-'arboles', 'profundidad', 'min_muestras' (mínimo de muestras para dividir un
-nodo), 'variables_nodo' (0 = √nº de características) y 'pixeles_por_clase',
-más los heredados (ventanas, 'usar_textura', umbral).
-
-Importancia de las características:
-Con 'importancia' = True se calcula la importancia de cada variable (por
-permutación sobre las muestras fuera de bolsa) y 'importancia_variables()' la
-devuelve con los nombres de 'ExtractorCaracteristicas.nombres()'. Sirve para
-la memoria: indica qué aporta cada característica (color, gris de manzana,
-textura...). Hace el entrenamiento más lento, por eso está desactivada.
+Con 'importancia' = True se calcula la importancia de cada característica por
+permutación y 'importancia_variables()' la devuelve con sus nombres. Hace el
+entrenamiento más lento, por eso está desactivada.
 """
 
 import cv2
