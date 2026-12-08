@@ -2,14 +2,14 @@
 
 1. Separar las manzanas de la máscara real y de la predicha. La medida
    principal usa las componentes conexas (8-vecindad). Como variante se usa
-   watershed sobre la transformada de distancia (`separar_manzanas` del
+   watershed sobre la transformada de distancia ('separar_manzanas' del
    postprocesado), que separa las manzanas que se tocan. El watershed no siempre
    corta igual la máscara real y la predicha, y con manzanas de r ≈ 12 px eso
    basta para romper parejas: una predicción casi perfecta (la máscara real
    erosionada 2 px) baja de F1 0,77 a 0,71 al usarlo. Por eso es la variante y
    no la medida principal.
 2. IoU entre cada manzana real y cada predicha:
-   IoU = |A ∩ B| / |A U B| = TP / (TP + FP + FN), con los píxeles de las dos manzanas.
+   IoU = |A ∩ B| / |A ∪ B| = TP / (TP + FP + FN), con los píxeles de las dos manzanas.
 3. Emparejar una manzana predicha con una real si su IoU ≥ 0,5. Las parejas
    se recorren de mayor a menor IoU y cada manzana se usa una sola vez. Con un
    umbral >= 0,5 el emparejamiento es además único: si IoU(P, R) > 0,5, más de la
@@ -51,12 +51,12 @@ def media_o_nan(valores):
     return float(np.mean(valores))
 
 
-# --- 1. Separar las manzanas ----------------------------------------------------
+# 1. Separar las manzanas
 def etiquetar_manzanas(mascara, separar=False, fraccion_nucleo=0.5):
     """Imagen de etiquetas (0 = fondo, 1..n = manzanas) y número de manzanas n.
 
-    Con `separar=False` se usan las componentes conexas (8-vecindad); con
-    `separar=True`, el watershed de `separar_manzanas`. Las etiquetas se
+    Con 'separar=False' se usan las componentes conexas (8-vecindad); con
+    'separar=True', el watershed de 'separar_manzanas'. Las etiquetas se
     renumeran 1..n sin huecos.
     """
     mascara = np.asarray(mascara, dtype=bool)
@@ -71,7 +71,7 @@ def etiquetar_manzanas(mascara, separar=False, fraccion_nucleo=0.5):
     return renumeracion[etiquetas], len(valores)
 
 
-# --- 2. IoU entre todas las manzanas reales y predichas -------------------------
+# 2. IoU entre todas las manzanas reales y predichas
 def matriz_iou(etiquetas_reales, n_reales, etiquetas_predichas, n_predichas):
     """Matriz n_reales x n_predichas con el IoU de cada par de manzanas.
 
@@ -94,7 +94,7 @@ def matriz_iou(etiquetas_reales, n_reales, etiquetas_predichas, n_predichas):
     return iou
 
 
-# --- 3. Emparejamiento ----------------------------------------------------------
+# 3. Emparejamiento
 def emparejar(iou, umbral=UMBRAL_IOU):
     """Parejas (real, predicha, IoU) con IoU ≥ umbral, de mayor a menor IoU y sin repetir manzanas."""
     filas, columnas = np.nonzero(iou >= umbral)
@@ -114,7 +114,7 @@ def emparejar(iou, umbral=UMBRAL_IOU):
     return parejas
 
 
-# --- 6. Contornos y distancia de Hausdorff --------------------------------------
+# 6. Contornos y distancia de Hausdorff
 def contorno(mascara):
     """Píxeles del borde interior: máscara - erosión 3x3 (gradiente morfológico interior).
 
@@ -130,7 +130,7 @@ def contorno(mascara):
 
 
 def distancia_a(borde):
-    """Distancia euclídea de cada píxel al píxel de `borde` más cercano (transformada de distancia)."""
+    """Distancia euclídea de cada píxel al píxel de 'borde' más cercano (transformada de distancia)."""
     # distanceTransform mide la distancia al píxel 0 más cercano: el borde se pone a 0
     return cv2.distanceTransform((~borde).astype(np.uint8), cv2.DIST_L2, cv2.DIST_MASK_PRECISE)
 
@@ -184,15 +184,15 @@ def hausdorff_pareja(etiquetas_reales, real, cuadro_real, etiquetas_predichas, p
     return distancia_hausdorff(mascara_real, mascara_predicha)
 
 
-# --- Métricas de una imagen -----------------------------------------------------
+# Métricas de una imagen
 def metricas_objeto(verdad, prediccion, umbral_iou=UMBRAL_IOU, separar=False, fraccion_nucleo=0.5):
     """Métricas por objeto de una imagen (máscaras booleanas de la misma forma).
 
     Devuelve el número de manzanas reales y predichas, los verdaderos y falsos
     positivos y negativos de manzanas, la precisión, el recall y el F1 de
     detección, el error de conteo, y el IoU y la distancia de Hausdorff medios de
-    las parejas (NaN si no hay parejas). `suma_iou` y `suma_hausdorff` sirven
-    para promediar por pareja al juntar imágenes. `iou` es la matriz de IoU, para
+    las parejas (NaN si no hay parejas). 'suma_iou' y 'suma_hausdorff' sirven
+    para promediar por pareja al juntar imágenes. 'iou' es la matriz de IoU, para
     poder emparejar con otros umbrales sin recalcularla.
     """
     verdad = np.asarray(verdad, dtype=bool)
@@ -255,9 +255,9 @@ def fila_de_imagen(verdad, prediccion):
     """Todas las medidas por objeto de una imagen, para guardarlas en una fila.
 
     - Medida principal: componentes conexas e IoU >= 0,5.
-    - Variante con watershed (sufijo `_ws`).
+    - Variante con watershed (sufijo '_ws').
     - Verdaderos y falsos positivos y negativos con cada umbral de UMBRALES_CURVA
-      (sufijo `_u10` ... `_u90`), para la curva de sensibilidad al umbral.
+      (sufijo '_u10' ... '_u90'), para la curva de sensibilidad al umbral.
     - El F1 de píxel y la matriz de confusión de píxel, para sumarla al juntar imágenes.
     """
     principal = metricas_objeto(verdad, prediccion, separar=False)
@@ -286,7 +286,7 @@ def fila_de_imagen(verdad, prediccion):
     return fila
 
 
-# --- Varias imágenes ------------------------------------------------------------
+# Varias imágenes
 def resumir_objetos(filas):
     """Junta las filas de varias imágenes.
 
@@ -387,7 +387,7 @@ def metricas_objeto_imagenes(verdades, predicciones, ids=None, variedades=None):
     """Métricas por objeto de una lista de imágenes (por ejemplo, el test externo).
 
     Devuelve (filas, resumen): una fila por imagen y el resumen de todas, más
-    `f1_obj_<variedad>` y `mae_conteo_<variedad>` si se dan las variedades.
+    'f1_obj_<variedad>' y 'mae_conteo_<variedad>' si se dan las variedades.
     """
     filas = []
     for k in range(len(verdades)):
@@ -404,7 +404,7 @@ def metricas_objeto_imagenes(verdades, predicciones, ids=None, variedades=None):
     return filas, resumen
 
 
-# --- Validación cruzada ---------------------------------------------------------
+# Validación cruzada
 class ResultadoObjetos:
     def __init__(self):
         self.filas = []          # una por imagen
@@ -413,11 +413,11 @@ class ResultadoObjetos:
 
 
 def objetos_validacion_cruzada(pipeline, modelo, muestras, pliegues):
-    """Métricas por objeto con los mismos pliegues y el mismo flujo que `validacion_cruzada`.
+    """Métricas por objeto con los mismos pliegues y el mismo flujo que 'validacion_cruzada'.
 
     En cada pliegue se ajustan copias del preprocesado y del modelo con sus 80
     imágenes y se predicen las 20 de validación a resolución original (con
-    `ajustar` y `predecir` de src/evaluacion.py). Cada imagen se predice con el
+    'ajustar' y 'predecir' de src/evaluacion.py). Cada imagen se predice con el
     modelo que no la ha visto. El resumen da la media ± desviación de los
     pliegues y el resultado por variedad.
     """

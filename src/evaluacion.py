@@ -8,7 +8,7 @@ Flujo (el mismo para todos los experimentos):
    imágenes de entrenamiento.
 3. Para cada imagen de validación se calculan la máscara y el mapa de
    puntuación, se amplían a la resolución original y se comparan con la
-   máscara ORIGINAL.
+   máscara original.
 4. Métricas de cada pliegue (sumando la matriz de confusión de sus 20
    imágenes) y su media +- desviación; además, ROC-AUC y AP "fuera de pliegue"
    (cada imagen puntuada por el modelo que no la ha visto) y F1 por variedad.
@@ -42,7 +42,7 @@ class Muestra:
 
 
 def reducir(dato, escala=IMAGE_SCALE):
-    """Convierte un `Dato` del dataset en una `Muestra` a la escala de trabajo."""
+    """Convierte un 'Dato' del dataset en una 'Muestra' a la escala de trabajo."""
     if escala == 1:
         return Muestra(dato.id_imagen, dato.variedad, dato.imagen, dato.mascara, dato.mascara)
     alto, ancho = dato.mascara.shape
@@ -102,9 +102,9 @@ class Resultado:
 
 
 def validacion_cruzada(pipeline, modelo, muestras, pliegues, muestras_evaluacion=None, con_curvas=True):
-    """Evalúa (pipeline, modelo) con los pliegues de `pliegues_estratificados`.
+    """Evalúa (pipeline, modelo) con los pliegues de 'pliegues_estratificados'.
 
-    `muestras_evaluacion` permite evaluar en otras versiones de las imágenes de
+    'muestras_evaluacion' permite evaluar en otras versiones de las imágenes de
     validación (por ejemplo, con ruido añadido) sin tocar el entrenamiento.
     """
     if muestras_evaluacion is None:

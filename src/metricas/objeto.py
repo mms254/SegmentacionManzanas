@@ -1,7 +1,7 @@
 """Medidas por objeto: componentes conexas de una máscara.
 
 Se usa en el EDA para describir las manzanas anotadas, en el filtro de forma
-del postprocesado y servirá para las métricas por manzana.
+del postprocesado y en las métricas por manzana.
 """
 
 import cv2
@@ -9,7 +9,7 @@ import numpy as np
 
 
 def medidas_forma(componente):
-    """Circularidad 4piA/P² y solidez A/A_convexa del contorno externo de una componente."""
+    """Circularidad 4πA/P² y solidez A/A_convexa del contorno externo de una componente."""
     contornos, _ = cv2.findContours(componente, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     contorno = contornos[0]
     for candidato in contornos[1:]:
@@ -31,7 +31,7 @@ REFERENCIAS_DISCO = {}   # radio --> (circularidad, solidez), para no recalcular
 
 
 def referencia_disco(radio):
-    """Circularidad y solidez de un disco DIGITAL perfecto del mismo radio.
+    """Circularidad y solidez de un disco digital perfecto del mismo radio.
 
     En contornos pixelados el perímetro se sobreestima (escalones), así que un
     círculo perfecto de radio 12 px da 4πA/P² ≈ 0,86, no 1. Dividir por esta

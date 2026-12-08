@@ -30,9 +30,8 @@ Cómo funciona:
    'offset' desplaza el umbral en los tres casos.
 
 Coste: Mean Shift es el paso caro (crece con 'radio_espacial'² y con
-'radio_color').
-A escala 0,5 una manzana tiene r ≈ 6 px, por eso los radios espaciales se
-mantienen entre 3 y 12 px. En un pliegue de prueba (E2), radio_espacial = 5
+'radio_color'). A escala 0,5 una manzana tiene r ≈ 6 px, por eso los radios
+espaciales se mantienen entre 3 y 12 px. En un pliegue de prueba (E2), radio_espacial = 5
 dio un F1 parecido al de 8 (0,694 frente a 0,687) en un tercio del tiempo, y
 calibrar con 10 imágenes en vez de 20 tampoco cambió el F1; por eso son los
 valores por defecto.

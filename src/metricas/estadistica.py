@@ -18,11 +18,11 @@ Wilcoxon, el recomendado para comparar clasificadores en varios conjuntos.
 
 La aproximación normal es buena a partir de unas 20 diferencias; aquí hay 100
 imágenes en validación cruzada y 30 en el test. Para tamaños pequeños,
-`p_exacto` calcula el valor exacto enumerando todas las combinaciones de
+'p_exacto' calcula el valor exacto enumerando todas las combinaciones de
 signos, y sirve para comprobar la aproximación.
 
 Al hacer muchas comparaciones a la vez, alguna saldría significativa por azar,
-así que los valores p se corrigen con el método de Holm (`holm`).
+así que los valores p se corrigen con el método de Holm ('holm').
 """
 
 import itertools
@@ -155,7 +155,7 @@ def holm(valores_p):
 def comparar(pares, nivel=0.05):
     """Aplica Wilcoxon a varias comparaciones y corrige los valores p con Holm.
 
-    `pares` es una lista de (nombre_a, valores_a, nombre_b, valores_b). Devuelve
+    'pares' es una lista de (nombre_a, valores_a, nombre_b, valores_b). Devuelve
     una fila por comparación, con el valor p sin corregir y corregido y si la
     diferencia es significativa al nivel indicado.
     """

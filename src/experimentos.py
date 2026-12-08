@@ -16,8 +16,8 @@ Optuna maximiza el F1 medio de los 5 pliegues. El primer intento es siempre la
 configuración de referencia (ver 'ModeloBase.intento_inicial'), para que la
 búsqueda parta de lo que ya se sabe que funciona. En E4 se prueba además la
 mejor configuración de E3 (gris estándar sin filtros). Tras cada pliegue informa
-del F1 acumulado y la poda por la mediana corta los intentos que van claramente peor que
-los anteriores. Al terminar, la mejor configuración se vuelve a evaluar con
+del F1 acumulado, y la poda por la mediana corta los intentos que van claramente
+peor que los anteriores. Al terminar, la mejor configuración se vuelve a evaluar con
 'validacion_cruzada' para obtener todas las métricas.
 
 Las búsquedas se guardan en resultados/modelos/optuna/<modelo>.db (SQLite, un
@@ -115,7 +115,7 @@ def f1_de_pliegue(pipeline, modelo, muestras, pliegue):
 
 
 def crear_objetivo(clase_modelo, experimento, muestras, pliegues):
-    """Función que Optuna maximiza: F1 medio de los pliegues, informando tras cada uno para el pruning."""
+    """Función que Optuna maximiza: F1 medio de los pliegues, informando tras cada uno para la poda."""
     def objetivo(trial):
         pipeline, modelo = proponer(trial, clase_modelo, experimento)
         f1_pliegues = []
@@ -157,7 +157,7 @@ def contar_intentos(estudio, estado):
 
 
 def optimizar(clase_modelo, experimento, muestras, pliegues, n_intentos, semilla=RANDOM_SEED):
-    """Búsqueda de Optuna (TPE con semilla fija y pruning por mediana), guardada en SQLite."""
+    """Búsqueda de Optuna (TPE con semilla fija y poda por la mediana), guardada en SQLite."""
     almacen = almacen_optuna(clase_modelo)
     estudio = optuna.create_study(
         direction="maximize",

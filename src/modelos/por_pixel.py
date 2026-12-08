@@ -2,27 +2,27 @@
 
 Se encarga de todo lo que comparten:
 
-1. `fit`: muestrea los píxeles de entrenamiento (`pixeles_por_clase` de cada
+1. 'fit': muestrea los píxeles de entrenamiento ('pixeles_por_clase' de cada
    clase y de cada imagen), calcula su vector de características
-   (src/caracteristicas/vector.py), lo estandariza y llama a `entrenar(x, y)`.
-2. `score_map`: calcula las características de todos los píxeles, llama a
-   `probabilidad(x)` y lo convierte en un mapa uint8 0-255.
-3. `mascara_cruda`: probabilidad >= umbral.
+   (src/caracteristicas/vector.py), lo estandariza y llama a 'entrenar(x, y)'.
+2. 'score_map': calcula las características de todos los píxeles, llama a
+   'probabilidad(x)' y lo convierte en un mapa uint8 0-255.
+3. 'mascara_cruda': probabilidad >= umbral.
 
 Umbral. El modelo se entrena con tantos píxeles de manzana como de fondo,
 pero en la imagen solo hay ≈ 4 % de manzana, así que con un umbral de 0,5
-marca demasiado. Si `calibrar_umbral` es True (por defecto), tras entrenar se
+marca demasiado. Si 'calibrar_umbral' es True (por defecto), tras entrenar se
 predice una muestra uniforme de píxeles de entrenamiento (con la proporción
 real de manzana) y se elige el umbral con mejor F1, como el método "calibrado"
-de M1. Si es False, se usa `umbral`.
+de M1. Si es False, se usa 'umbral'.
 
 Coste. Predecir los ≈ 230 000 píxeles de cada imagen puede ser lento (KNN).
-Con `paso_prediccion` = s > 1 se predice uno de cada s píxeles en cada eje y el
+Con 'paso_prediccion' = s > 1 se predice uno de cada s píxeles en cada eje y el
 mapa de probabilidad se amplía con interpolación bilineal.
 
-Cada modelo concreto solo implementa `entrenar(x, y)` y `probabilidad(x)`
+Cada modelo concreto solo implementa 'entrenar(x, y)' y 'probabilidad(x)'
 (un valor entre 0 y 1 por fila de x, mayor = más manzana), y añade sus propios
-parámetros a `PARAMS_COMUNES` y `RANGOS_COMUNES`.
+parámetros a 'PARAMS_COMUNES' y 'RANGOS_COMUNES'.
 """
 
 import cv2
@@ -58,14 +58,14 @@ class ModeloPorPixel(ModeloBase):
         self.extractor = None
         self.umbral_calibrado = None
 
-    # --- lo que implementa cada modelo -----------------------------------------
+    # Lo que implementa cada modelo
     def entrenar(self, x, y):
         raise NotImplementedError
 
     def probabilidad(self, x):
         raise NotImplementedError
 
-    # --- común ------------------------------------------------------------------
+    # Común
     def fit(self, imagenes, mascaras):
         """Muestrea píxeles, calcula y estandariza sus características, entrena y calibra el umbral."""
         generador = np.random.default_rng(RANDOM_SEED)
@@ -104,7 +104,7 @@ class ModeloPorPixel(ModeloBase):
         if paso <= 1:
             probabilidades = self.probabilidad(x).reshape(alto, ancho)
         else:
-            # Se predicen los píxeles de una rejilla con separación `paso` y el resto se interpola
+            # Se predicen los píxeles de una rejilla con separación 'paso' y el resto se interpola
             filas = np.arange(0, alto, paso)
             columnas = np.arange(0, ancho, paso)
             indices = (filas[:, None] * ancho + columnas[None, :]).ravel()

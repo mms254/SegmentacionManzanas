@@ -1,38 +1,35 @@
-"""M5: K vecinos más cercanos (KNN) por píxel, con `cv2.ml.KNearest`.
+"""M5: K vecinos más cercanos (KNN) por píxel, con 'cv2.ml.KNearest'.
 
-Es un modelo supervisado por píxel, es decir, toda la preparación (muestreo de
+Es un modelo supervisado por píxel. Toda la preparación (muestreo de
 píxeles balanceado, vector de características estandarizado, calibración del
-umbral y mapa de puntuación) la hace `ModeloPorPixel` (src/modelos/por_pixel.py).
+umbral y mapa de puntuación) la hace 'ModeloPorPixel' (src/modelos/por_pixel.py).
 Aquí solo se define cómo se entrena y cómo se puntúa un píxel.
 
-Cómo funciona
--------------
-- `entrenar`: KNN no aprende ningún parámetro. Guarda los N píxeles de
-  entrenamiento (N ≈ 2 x `pixeles_por_clase` x nº de imágenes) con su etiqueta
-  (1 manzana, 0 fondo). Se usa búsqueda exacta (`KNEAREST_BRUTE_FORCE`) y la
+Cómo funciona:
+- 'entrenar': KNN no aprende ningún parámetro. Guarda los N píxeles de
+  entrenamiento (N ≈ 2 x 'pixeles_por_clase' x nº de imágenes) con su etiqueta
+  (1 manzana, 0 fondo). Se usa búsqueda exacta ('KNEAREST_BRUTE_FORCE') y la
   distancia euclídea sobre las características ya estandarizadas, por eso la
   estandarización es imprescindible: sin ella dominaría la de mayor rango.
-- `probabilidad`: para cada píxel se buscan sus `k` vecinos más cercanos y la
+- 'probabilidad': para cada píxel se buscan sus 'k' vecinos más cercanos y la
   puntuación es la fracción de vecinos que son manzana (entre 0 y 1). Si
-  `ponderar` es True, cada vecino pesa 1 / distancia, así que los más cercanos
+  'ponderar' es True, cada vecino pesa 1 / distancia, así que los más cercanos
   cuentan más.
 
-Hiperparámetros
----------------
-- `k`: pocos vecinos dan fronteras irregulares (ruido), muchos las suavizan.
+Hiperparámetros:
+- 'k': pocos vecinos dan fronteras irregulares (ruido), muchos las suavizan.
   Se prueban solo valores impares para evitar empates.
-- `ponderar`: voto uniforme o ponderado por distancia.
-- `pixeles_por_clase`: tamaño de la muestra de entrenamiento. KNN es el modelo
+- 'ponderar': voto uniforme o ponderado por distancia.
+- 'pixeles_por_clase': tamaño de la muestra de entrenamiento. KNN es el modelo
   más caro de predecir (compara cada píxel con las N muestras), así que
   este parámetro controla directamente el tiempo.
-- Heredados: ventanas y `usar_textura` (tipo de característica), umbral.
+- Heredados: ventanas y 'usar_textura' (tipo de característica), umbral.
 
-Coste
------
+Coste:
 KNN compara cada píxel con todas las muestras de entrenamiento (búsqueda exacta;
 el kd-tree de OpenCV resultó más lento con 8 características). Con 300 píxeles
 por clase una imagen tardaba ≈ 4 s, así que por defecto se usan 100 píxeles por
-clase (≈ 16 000 muestras) y `paso_prediccion` = 2. La predicción se hace por
+clase (≈ 16 000 muestras) y 'paso_prediccion' = 2. La predicción se hace por
 bloques para no gastar memoria.
 """
 
@@ -80,7 +77,7 @@ class KNN(ModeloPorPixel):
         self.k_efectivo = int(min(int(self.params["k"]), len(x)))
 
     def probabilidad(self, x):
-        """Fracción de los k vecinos que son manzana (ponderada por 1/distancia si `ponderar`), por bloques."""
+        """Fracción de los k vecinos que son manzana (ponderada por 1/distancia si 'ponderar'), por bloques."""
         if self.vecinos is None:
             raise RuntimeError(f"{self.nombre}: llama a fit() antes de predecir.")
         resultado = np.empty(len(x), dtype=np.float32)

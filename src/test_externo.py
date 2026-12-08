@@ -34,7 +34,7 @@ VARIEDADES = ("amarilla", "roja")
 COLUMNAS_INTERNAS = ("tp_obj", "fp_obj", "fn_obj", "f1_pixel")
 
 
-# --- Variedad de las imágenes de test ---------------------------------------------
+# Variedad de las imágenes de test
 def mediana_a_manzana(dato):
     """Mediana del canal a* de Lab en los píxeles de manzana anotados."""
     lab = cv2.cvtColor(dato.imagen, cv2.COLOR_RGB2LAB)
@@ -77,7 +77,7 @@ def cargar_test(datos_desarrollo):
     return datos_test, filas, frontera_info
 
 
-# --- Predicción y métricas -----------------------------------------------------------
+# Predicción y métricas
 def predecir_test(nombre_modelo, muestras_desarrollo, muestras_test):
     """Reentrena el mejor E4 de un modelo con desarrollo y predice el test.
 
@@ -137,8 +137,8 @@ def ejecutar_test():
     """Evalúa los siete modelos en el test y guarda las tablas en resultados/test/.
 
     Devuelve un diccionario con las filas por imagen, el resumen de cada modelo,
-    el desglose por variedad, las predicciones,
-    las muestras de test y la frontera de variedad.
+    el desglose por variedad, las predicciones, las muestras de test y la
+    frontera de variedad.
     """
     datos_desarrollo = cargar_dataset()
     datos_test, filas_variedad_test, frontera_info = cargar_test(datos_desarrollo)

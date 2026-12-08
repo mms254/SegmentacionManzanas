@@ -47,8 +47,8 @@ def ecualizacion_histograma(imagen):
 
 
 def clahe(imagen, limite=2.0, rejilla=8):
-    """CLAHE sobre L*: ecualiza por regiones y limita el
-    contraste para no amplificar el ruido; útil con zonas de sol y de sombra."""
+    """CLAHE sobre L*: ecualiza por regiones y limita el contraste para no
+    amplificar el ruido. Útil con zonas de sol y de sombra."""
     operador = cv2.createCLAHE(clipLimit=float(limite), tileGridSize=(int(rejilla), int(rejilla)))
     return cambiar_luminosidad(imagen, operador.apply(luminosidad(imagen)))
 

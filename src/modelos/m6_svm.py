@@ -1,46 +1,42 @@
-"""M6: máquina de vectores soporte (SVM) por píxel, con `cv2.ml.SVM`.
+"""M6: máquina de vectores soporte (SVM) por píxel, con 'cv2.ml.SVM'.
 
-Es un modelo supervisado por píxel, es decir, el muestreo, las características
+Es un modelo supervisado por píxel. El muestreo, las características
 (color + gris + textura LBP + Sobel, estandarizadas), la calibración del umbral
-y el mapa de puntuación los hace `ModeloPorPixel` (src/modelos/por_pixel.py).
+y el mapa de puntuación los hace 'ModeloPorPixel' (src/modelos/por_pixel.py).
 
-Cómo funciona
--------------
-- `entrenar`: SVM de clasificación (`C_SVC`) con núcleo RBF (o lineal). Busca el
+Cómo funciona:
+- 'entrenar': SVM de clasificación ('C_SVC') con núcleo RBF (o lineal). Busca el
   hiperplano que separa manzana y fondo con el mayor margen; con el núcleo RBF
   ese hiperplano está en un espacio de dimensión alta, así que la frontera en
-  el espacio de características puede ser curva. `C` penaliza los errores de
-  entrenamiento (C grande = ajusta más, riesgo de sobreajuste) y `gamma` fija
+  el espacio de características puede ser curva. 'C' penaliza los errores de
+  entrenamiento (C grande = ajusta más, riesgo de sobreajuste) y 'gamma' fija
   el alcance de cada vector soporte (gamma grande = fronteras muy locales).
-- `probabilidad`: la SVM da la distancia con signo al hiperplano
-  (`RAW_OUTPUT`), no una probabilidad. Se pasa por una sigmoide
+- 'probabilidad': la SVM da la distancia con signo al hiperplano
+  ('RAW_OUTPUT'), no una probabilidad. Se pasa por una sigmoide
   p = 1 / (1 + exp(-d)): d = 0 (en la frontera) --> 0,5; d grande --> 1. Es una
   transformación monótona, así que no cambia las curvas ROC/PR y el umbral de
-  decisión lo recalibra `ModeloPorPixel` de todos modos.
+  decisión lo recalibra 'ModeloPorPixel' de todos modos.
 
-Signo de la salida cruda
-------------------------
+Signo de la salida cruda:
 OpenCV ordena las etiquetas y la salida cruda es positiva para la clase
 con la etiqueta menor (el fondo, 0), al revés de lo que se esperaría. Para
 no depender de ese detalle, tras entrenar se comprueba con las propias
 muestras de entrenamiento qué signo corresponde a "manzana" y se guarda en
-`self.signo`.
+'self.signo'.
 
-Hiperparámetros
----------------
-- `nucleo`: "rbf" o "lineal". Con "lineal", `gamma` no se usa y Optuna no lo
-  propone (ver `espacio_busqueda`).
-- `C`, `gamma`: escala logarítmica.
+Hiperparámetros:
+- 'nucleo': "rbf" o "lineal". Con "lineal", 'gamma' no se usa y Optuna no lo
+  propone (ver 'espacio_busqueda').
+- 'C', 'gamma': escala logarítmica.
 - Pesos de clase: no hacen falta, porque el muestreo ya toma el mismo número
   de píxeles de manzana que de fondo.
-- Heredados: ventanas y `usar_textura`, umbral.
+- Heredados: ventanas y 'usar_textura', umbral.
 
-Coste
------
+Coste:
 El entrenamiento de una SVM crece más que linealmente con el nº de muestras
 (≈ N^2) y la predicción con el nº de vectores soporte, así que por defecto se
 usan 100 píxeles por clase y por imagen (≈ 16 000 muestras con 80 imágenes) y
-`paso_prediccion` = 3.
+'paso_prediccion' = 3.
 """
 
 import cv2
@@ -83,7 +79,7 @@ class SVM(ModeloPorPixel):
 
     @classmethod
     def espacio_busqueda(cls, trial):
-        """Búsqueda condicional: con el núcleo lineal no se propone `gamma`."""
+        """Búsqueda condicional: con el núcleo lineal no se propone 'gamma'."""
         params = {}
         for clave, rango in cls.rangos.items():
             if clave == "gamma" and params["nucleo"] == "lineal":

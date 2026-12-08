@@ -63,7 +63,7 @@ def vecinos_de(gris):
 
 
 def codigos_lbp(gris):
-    # Código LBP (0–255) de cada píxel: bit 1 si el vecino es ≥ que el centro.
+    # Código LBP (0–255) de cada píxel: bit 1 si el vecino es mayor o igual que el centro.
     centro = np.asarray(gris, dtype=np.float64)
     codigos = np.zeros(centro.shape, dtype=np.int32)
     vecinos = vecinos_de(gris)

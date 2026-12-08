@@ -1,7 +1,8 @@
 """M1: umbralización sobre un canal.
 
 Trabaja sobre 'ImagenProcesada.gris': el gris estándar en P0–P4 y el "gris de
-manzana" o la retroproyección en P5–P8. La manzana es la clase clara (por encima del umbral).
+manzana" o la retroproyección en P5–P8. La manzana es la clase clara (por
+encima del umbral).
 
 Métodos:
 - "calibrado": umbral global aprendido en train, el que da el mejor F1 con los

@@ -47,7 +47,7 @@ def metricas_de_confusion(conteo):
     especificidad = dividir(tn, tn + fp)
     f1 = dividir(2 * tp, 2 * tp + fp + fn)
     mcc = dividir(tp * tn - fp * fn, math.sqrt(float(tp + fp) * (tp + fn) * (tn + fp) * (tn + fn)))
-    # k de Cohen: acuerdo observado frente al esperado por azar
+    # Kappa de Cohen: acuerdo observado frente al esperado por azar
     acuerdo_azar = ((tp + fp) * (tp + fn) + (fn + tn) * (fp + tn)) / (total * total)
     kappa = dividir(accuracy - acuerdo_azar, 1 - acuerdo_azar)
     return {
