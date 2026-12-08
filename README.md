@@ -3,6 +3,8 @@
 Segmentación de manzanas en imágenes de huerto con técnicas tradicionales de
 procesamiento de imagen y aprendizaje clásico, sin redes neuronales profundas.
 
+Repositorio: <https://github.com/mms254/SegmentacionManzanas>
+
 ## Fase 0: datos, métricas y EDA
 
 El loader de `src/datos/loader.py` empareja imágenes y máscaras por nombre,
