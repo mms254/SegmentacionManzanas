@@ -1,16 +1,16 @@
-"""M2: agrupamiento K-means del color de cada imagen (`cv2.kmeans`).
+"""M2: agrupamiento K-means del color de cada imagen ('cv2.kmeans').
 
 Es un modelo no supervisado: no usa las máscaras. Para cada imagen:
 
-1. Cada píxel se describe con los 3 canales de `imagen.color` (RGB en P0, Lab
-   en P7), el gris del preprocesado multiplicado por `peso_gris` y,
-   opcionalmente, su posición (x, y) multiplicada por `peso_espacial`, para que
+1. Cada píxel se describe con los 3 canales de 'imagen.color' (RGB en P0, Lab
+   en P7), el gris del preprocesado multiplicado por 'peso_gris' y,
+   opcionalmente, su posición (x, y) multiplicada por 'peso_espacial', para que
    los grupos sean también compactos en la imagen.
-2. K-means agrupa una muestra de `muestra_kmeans` píxeles en `k` grupos
-   (inicialización k-means++, `intentos` repeticiones) y cada píxel de la
+2. K-means agrupa una muestra de 'muestra_kmeans' píxeles en 'k' grupos
+   (inicialización k-means++, 'intentos' repeticiones) y cada píxel de la
    imagen se asigna al centroide más cercano. Agrupar una muestra es mucho
    más rápido y da prácticamente los mismos centroides.
-3. Los `grupos_manzana` grupos con mayor gris medio se consideran manzana (en
+3. Los 'grupos_manzana' grupos con mayor gris medio se consideran manzana (en
    P7, los de mayor gris de manzana; en P0, los más brillantes).
 
 Puntuación de cada píxel, para las curvas ROC y PR:
@@ -19,7 +19,7 @@ Puntuación de cada píxel, para las curvas ROC y PR:
 
 donde d_manzana es la distancia al centroide de manzana más cercano y d_fondo
 al de fondo más cercano. Vale 1 sobre un centroide de manzana, 0 sobre uno de
-fondo y 0,5 en la frontera, así que `umbral` = 0,5 equivale a asignar cada
+fondo y 0,5 en la frontera, así que 'umbral' = 0,5 equivale a asignar cada
 píxel a su centroide más cercano.
 """
 
@@ -33,7 +33,7 @@ from src.modelos.base import ModeloBase
 class KMeans(ModeloBase):
     nombre = "M2_kmeans"
     params_por_defecto = {
-        "k": 8,                 # con ≈ 4 % de manzana hacen falta bastantes grupos (ver el notebook de modelos)
+        "k": 8,                 # con ≈ 4 % de manzana hacen falta bastantes grupos
         "peso_gris": 1.0,
         "peso_espacial": 0.0,
         "grupos_manzana": 1,

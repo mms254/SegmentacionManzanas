@@ -64,7 +64,7 @@ def imagenes_canales(imagen_rgb):
     return canales
 
 
-# --- Candidatos fijos (sin aprendizaje) ------------------------------------------
+# Candidatos fijos
 # Todos devuelven uint8 con "mayor = más manzana", para compararlos con la misma
 # métrica. Son transformaciones de intensidad sobre canales de color.
 
@@ -128,7 +128,7 @@ CANDIDATOS_FIJOS = {
 }
 
 
-# --- Candidato aprendido: retroproyección del histograma -------------------------
+# Candidato aprendido: retroproyección del histograma
 
 CONVERSIONES = {
     "Lab": cv2.COLOR_RGB2LAB,
@@ -140,14 +140,14 @@ CONVERSIONES = {
 class Retroproyeccion:
     """Gris de manzana = P(manzana | color), leído de histogramas 2D normalizados.
 
-    `fit` acumula, en las imágenes de entrenamiento, el histograma 2D de dos
+    'fit' acumula, en las imágenes de entrenamiento, el histograma 2D de dos
     canales de los píxeles de manzana y el de los de fondo (cv2.calcHist con la
     máscara). Cada uno se normaliza (el histograma normalizado se interpreta
     como probabilidad) y se combinan con probabilidades a priori iguales:
 
         P(manzana | c) = h_manzana(c) / (h_manzana(c) + h_fondo(c))
 
-    `transform` aplica cv2.calcBackProject: cada píxel recibe el valor de su
+    'transform' aplica cv2.calcBackProject: cada píxel recibe el valor de su
     celda, escalado a 0–255. Los colores no vistos en train quedan a 0.
     """
 

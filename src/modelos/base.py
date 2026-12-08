@@ -1,20 +1,20 @@
 """Interfaz común de los modelos.
 
-Cada modelo recibe imágenes ya preprocesadas (`ImagenProcesada`, con `rgb`,
-`color` y `gris`) e implementa:
+Cada modelo recibe imágenes ya preprocesadas ('ImagenProcesada', con 'rgb',
+'color' y 'gris') e implementa:
 
-- `fit(imagenes, mascaras)`: lo que aprenda con las imágenes de train (por
+- 'fit(imagenes, mascaras)': lo que aprenda con las imágenes de train (por
   defecto, nada).
-- `score_map(imagen)`: mapa uint8 0–255, mayor = más probable manzana. Es lo
+- 'score_map(imagen)': mapa uint8 0–255, mayor = más probable manzana. Es lo
   que usan las curvas ROC y PR.
-- `mascara_cruda(mapa)`: decisión binaria a partir de ese mapa, antes del
+- 'mascara_cruda(mapa)': decisión binaria a partir de ese mapa, antes del
   postprocesado.
 
-`predecir(imagen)` junta los dos pasos y aplica el postprocesado; devuelve la
+'predecir(imagen)' junta los dos pasos y aplica el postprocesado; devuelve la
 máscara final y el mapa, para no calcular el mapa dos veces.
 
-Los hiperparámetros se guardan en dos diccionarios: `params` (del modelo) y
-`post` (del postprocesado). `espacio_busqueda(trial)` los propone para Optuna
+Los hiperparámetros se guardan en dos diccionarios: 'params' (del modelo) y
+'post' (del postprocesado). 'espacio_busqueda(trial)' los propone para Optuna
 (E3 y E4).
 """
 
@@ -42,7 +42,7 @@ class ModeloBase:
             for clave, valor in post_params.items():
                 self.post[clave] = valor
 
-    # --- hiperparámetros para Optuna -----------------------------------------------
+    # Hiperparámetros para Optuna
     @classmethod
     def espacio_busqueda(cls, trial):
         """Propone un valor para cada parámetro con rango (prefijo "modelo_") y del postprocesado ("post_")."""
@@ -56,7 +56,7 @@ class ModeloBase:
 
     @classmethod
     def intento_inicial(cls):
-        """Primer intento de Optuna, con los mismos nombres que usa `espacio_busqueda`."""
+        """Primer intento de Optuna, con los mismos nombres que usa 'espacio_busqueda'."""
         iniciales = cls.params_iniciales_optuna
         if iniciales is None:
             iniciales = {}
@@ -69,7 +69,7 @@ class ModeloBase:
             intento["post_" + clave] = valor
         return intento
 
-    # --- entrenamiento y predicción ------------------------------------------------
+    # Entrenamiento y predicción
     def fit(self, imagenes, mascaras):
         """Por defecto no aprende nada."""
         return self

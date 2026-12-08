@@ -1,40 +1,39 @@
-"""M4: segmentación por Mean Shift (`cv2.pyrMeanShiftFiltering`), por imagen.
+"""M4: segmentación por Mean Shift ('cv2.pyrMeanShiftFiltering'), por imagen.
 
 Es un modelo por imagen, como M2 (K-means): cada imagen se segmenta en
 regiones sin usar etiquetas. Solo el umbral "calibrado" usa las máscaras de
 train, igual que el método "calibrado" de M1.
 
-Cómo funciona
--------------
-1. Mean Shift (Comaniciu y Meer, 2002) sobre `imagen.color` (RGB en
-   P0, Lab en P7). Cada píxel es un punto (x, y, c1, c2, c3) y se desplaza
-   repetidamente hacia la media de los puntos que tiene a menos de
-   `radio_espacial` píxeles en la imagen y a menos de `radio_color` en color,
-   hasta llegar a un máximo local de densidad (una *moda*). A diferencia de
-   K-means, no hay que fijar el número de grupos y respeta la proximidad
-   espacial. `niveles` > 0 usa una pirámide gaussiana para ir más rápido.
+Cómo funciona:
+
+1. Mean Shift sobre 'imagen.color' (RGB en P0, Lab en P7). Cada píxel es un
+   punto (x, y, c1, c2, c3) y se desplaza repetidamente hacia la media de los
+   puntos que tiene a menos de 'radio_espacial' píxeles en la imagen y a menos
+   de 'radio_color' en color, hasta llegar a un máximo local de densidad (una
+   moda). A diferencia de K-means, no hay que fijar el número de grupos y
+   respeta la proximidad espacial. 'niveles' > 0 usa una pirámide gaussiana
+   para ir más rápido.
 2. Regiones: los píxeles que terminan en la misma moda (mismo color filtrado)
    forman una región. Se agrupan por color sin exigir que sean contiguos, que
    es la definición de agrupamiento de Mean Shift: píxeles de la misma moda.
-3. Puntuación de cada región: la media de `imagen.gris` de sus píxeles (gris
+3. Puntuación de cada región: la media de 'imagen.gris' de sus píxeles (gris
    estándar en P0, gris de manzana en P7). Todos los píxeles de una región
    reciben la misma puntuación, así que el mapa es una versión "por regiones"
    del gris: menos ruido y bordes que siguen a los objetos.
 4. Máscara: puntuación ≥ umbral. Métodos:
    - "calibrado" (por defecto): umbral con mejor F1 en train, medido sobre la
-     puntuación por regiones de `imagenes_calibracion` imágenes de train
+     puntuación por regiones de 'imagenes_calibracion' imágenes de train
      (Mean Shift es lento y no hace falta usar las 80).
    - "otsu": umbral de Otsu del mapa de puntuación de cada imagen (sin
      etiquetas, pero falla con ≈ 4 % de manzana, como en M1).
-   - "fijo": `umbral_fijo`.
-   `offset` desplaza el umbral en los tres casos.
+   - "fijo": 'umbral_fijo'.
+   'offset' desplaza el umbral en los tres casos.
 
-Coste
------
-Mean Shift es el paso caro (crece con `radio_espacial`² y con `radio_color`).
+Coste: Mean Shift es el paso caro (crece con 'radio_espacial'² y con
+'radio_color').
 A escala 0,5 una manzana tiene r ≈ 6 px, por eso los radios espaciales se
 mantienen entre 3 y 12 px. En un pliegue de prueba (E2), radio_espacial = 5
-dio el mismo F1 que 8 (0,694 frente a 0,687) en un tercio del tiempo, y
+dio un F1 parecido al de 8 (0,694 frente a 0,687) en un tercio del tiempo, y
 calibrar con 10 imágenes en vez de 20 tampoco cambió el F1; por eso son los
 valores por defecto.
 """
@@ -67,7 +66,7 @@ def etiquetar_regiones(filtrada):
 
 
 def media_por_region(valores, etiquetas):
-    """Media de `valores` (aplanados) dentro de cada región."""
+    """Media de 'valores' (aplanados) dentro de cada región."""
     suma = np.bincount(etiquetas, weights=valores.ravel().astype(np.float64))
     cuenta = np.bincount(etiquetas)
     cuenta[cuenta == 0] = 1
@@ -108,7 +107,7 @@ class MeanShift(ModeloBase):
 
     @classmethod
     def espacio_busqueda(cls, trial):
-        """Búsqueda condicional: `umbral_fijo` solo se propone con el método "fijo"."""
+        """Búsqueda condicional: 'umbral_fijo' solo se propone con el método "fijo"."""
         params = {}
         for clave in ("radio_espacial", "radio_color", "niveles", "metodo_umbral", "offset"):
             params[clave] = sugerir(trial, "modelo_" + clave, cls.rangos[clave])
@@ -119,7 +118,7 @@ class MeanShift(ModeloBase):
             post_params[clave] = sugerir(trial, "post_" + clave, rango)
         return params, post_params
 
-    # --- puntuación -------------------------------------------------------------
+    # Puntuación
     def score_map(self, imagen):
         """Mapa uint8: gris medio de la región de Mean Shift de cada píxel."""
         alto, ancho = imagen.gris.shape
@@ -130,7 +129,7 @@ class MeanShift(ModeloBase):
         mapa = np.clip(np.round(medias[etiquetas]), 0, 255).astype(np.uint8)
         return mapa.reshape(alto, ancho)
 
-    # --- umbral -----------------------------------------------------------------
+    # Umbral
     def fit(self, imagenes, mascaras):
         """Solo el método "calibrado" aprende: el umbral con mejor F1 en train."""
         if self.params["metodo_umbral"] != "calibrado":

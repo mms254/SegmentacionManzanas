@@ -2,7 +2,7 @@
 
 Todas las funciones reciben una imagen uint8 (RGB o de un canal) y devuelven
 otra del mismo tamaño y tipo. Sus argumentos son los hiperparámetros que
-expone `pipelines.py` (valores por defecto en E2, rangos de Optuna en E4).
+expone 'pipelines.py' (valores por defecto en E2, rangos de Optuna en E4).
 
 - filtro_media: media en una ventana k×k. Suavizado de referencia.
 - filtro_gaussiano: media ponderada por una gaussiana; indicado para el ruido
@@ -10,8 +10,7 @@ expone `pipelines.py` (valores por defecto en E2, rangos de Optuna en E4).
 - filtro_mediana: mediana en una ventana k×k; elimina el ruido sal y pimienta
   y los brillos puntuales sin emborronar tanto los bordes.
 - filtro_bilateral: pondera por cercanía espacial y por parecido de color, así
-  suaviza dentro de la manzana sin mezclarla con las hojas (Tomasi y
-  Manduchi, 1998).
+  suaviza dentro de la manzana sin mezclarla con las hojas.
 """
 
 import cv2
