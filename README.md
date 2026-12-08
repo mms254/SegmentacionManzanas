@@ -2,8 +2,6 @@
 
 Segmentación de manzanas en imágenes de huerto con técnicas tradicionales de
 procesamiento de imagen y aprendizaje clásico, sin redes neuronales profundas.
-El diseño y las fases del trabajo, con lo que se hizo y lo que se descartó,
-están en [ESQUEMA_PROYECTO.md](./ESQUEMA_PROYECTO.md).
 
 ## Fase 0: datos, métricas y EDA
 
