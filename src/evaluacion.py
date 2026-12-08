@@ -10,7 +10,7 @@ Flujo (el mismo para todos los experimentos):
    puntuación, se amplían a la resolución original y se comparan con la
    máscara ORIGINAL.
 4. Métricas de cada pliegue (sumando la matriz de confusión de sus 20
-   imágenes) y su media ± desviación; además, ROC-AUC y AP "fuera de pliegue"
+   imágenes) y su media +- desviación; además, ROC-AUC y AP "fuera de pliegue"
    (cada imagen puntuada por el modelo que no la ha visto) y F1 por variedad.
 
 El test externo se evalúa una sola vez, al final, con el modelo reentrenado
@@ -53,7 +53,7 @@ def reducir(dato, escala=IMAGE_SCALE):
 
 
 def preparar_muestras(datos, escala=IMAGE_SCALE):
-    """Diccionario id_imagen → Muestra reducida."""
+    """Diccionario id_imagen --> Muestra reducida."""
     muestras = {}
     for dato in datos:
         muestras[dato.id_imagen] = reducir(dato, escala)
@@ -98,7 +98,7 @@ class Resultado:
         self.filas = []          # una por imagen
         self.resumen = {}        # una fila para la tabla
         self.curvas = {}         # ROC/PR fuera de pliegue
-        self.por_pliegue = {}    # métrica → lista con un valor por pliegue
+        self.por_pliegue = {}    # métrica --> lista con un valor por pliegue
 
 
 def validacion_cruzada(pipeline, modelo, muestras, pliegues, muestras_evaluacion=None, con_curvas=True):

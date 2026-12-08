@@ -5,7 +5,7 @@ Son medidas emparejadas y no hay motivo para suponer que sus diferencias sigan
 una normal, así que se usa un test no paramétrico: el de rangos con signo de
 Wilcoxon, el recomendado para comparar clasificadores en varios conjuntos.
 
-1. Se calcula la diferencia de cada imagen, d = F1_A − F1_B, y se descartan las
+1. Se calcula la diferencia de cada imagen, d = F1_A - F1_B, y se descartan las
    que valen 0 (las dos predicciones aciertan igual).
 2. Se ordenan los |d| de menor a mayor y se les da un rango (1, 2, …); los
    empates reciben el rango medio.
@@ -14,7 +14,7 @@ Wilcoxon, el recomendado para comparar clasificadores en varios conjuntos.
 4. Con n diferencias, W+ se aproxima por una normal de media n(n+1)/4 y varianza
    n(n+1)(2n+1)/24, a la que se resta Σ(t³ − t)/48 por cada grupo de t empates.
    Con la corrección de continuidad, z = (W+ − media ∓ 0,5) / desviación.
-5. El valor p bilateral es 2·P(Z ≥ |z|) = erfc(|z| / √2).
+5. El valor p bilateral es 2·P(Z >= |z|) = erfc(|z| / √2).
 
 La aproximación normal es buena a partir de unas 20 diferencias; aquí hay 100
 imágenes en validación cruzada y 30 en el test. Para tamaños pequeños,
@@ -136,7 +136,7 @@ def holm(valores_p):
     """Valores p corregidos por comparaciones múltiples con el método de Holm.
 
     Se ordenan de menor a mayor; el k-ésimo (empezando en 0) se multiplica por
-    (m − k) y se obliga a que la secuencia no baje. Controla la probabilidad de
+    (m - k) y se obliga a que la secuencia no baje. Controla la probabilidad de
     dar por significativa alguna diferencia que no lo es.
     """
     valores_p = np.asarray(valores_p, dtype=np.float64)

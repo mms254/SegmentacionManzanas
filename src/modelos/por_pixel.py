@@ -6,8 +6,8 @@ Se encarga de todo lo que comparten:
    clase y de cada imagen), calcula su vector de características
    (src/caracteristicas/vector.py), lo estandariza y llama a `entrenar(x, y)`.
 2. `score_map`: calcula las características de todos los píxeles, llama a
-   `probabilidad(x)` y lo convierte en un mapa uint8 0–255.
-3. `mascara_cruda`: probabilidad ≥ umbral.
+   `probabilidad(x)` y lo convierte en un mapa uint8 0-255.
+3. `mascara_cruda`: probabilidad >= umbral.
 
 Umbral. El modelo se entrena con tantos píxeles de manzana como de fondo,
 pero en la imagen solo hay ≈ 4 % de manzana, así que con un umbral de 0,5

@@ -9,21 +9,21 @@
    erosionada 2 px) baja de F1 0,77 a 0,71 al usarlo. Por eso es la variante y
    no la medida principal.
 2. IoU entre cada manzana real y cada predicha:
-   IoU = |A ∩ B| / |A ∪ B| = TP / (TP + FP + FN), con los píxeles de las dos manzanas.
+   IoU = |A ∩ B| / |A U B| = TP / (TP + FP + FN), con los píxeles de las dos manzanas.
 3. Emparejar una manzana predicha con una real si su IoU ≥ 0,5. Las parejas
    se recorren de mayor a menor IoU y cada manzana se usa una sola vez. Con un
-   umbral ≥ 0,5 el emparejamiento es además único: si IoU(P, R) > 0,5, más de la
+   umbral >= 0,5 el emparejamiento es además único: si IoU(P, R) > 0,5, más de la
    mitad de P está dentro de R, y eso solo puede pasar con una manzana real.
    Como el umbral es arbitrario, también se mide el F1 con umbrales de 0,1 a 0,9.
 4. Detección: cada pareja es un verdadero positivo, cada manzana predicha
    sin pareja un falso positivo y cada real sin pareja un falso negativo. Con
    ellos se calculan la precisión, el recall y el F1 de manzanas.
-5. Conteo: error = nº predicho − nº real en cada imagen. Se da su media en
+5. Conteo: error = nº predicho - nº real en cada imagen. Se da su media en
    valor absoluto (MAE) y con signo (sesgo: > 0 si el modelo cuenta de más).
 6. Contornos: distancia de Hausdorff entre el contorno de cada manzana real
    y el de su pareja predicha: la mayor distancia de un punto de un contorno al
    punto más cercano del otro, en los dos sentidos. El contorno es el gradiente
-   morfológico interior (máscara − erosión) y las distancias salen de la
+   morfológico interior (máscara - erosión) y las distancias salen de la
    transformada de distancia.
 
 Las distancias están en píxeles de la imagen que se pase (en la evaluación, la
@@ -73,7 +73,7 @@ def etiquetar_manzanas(mascara, separar=False, fraccion_nucleo=0.5):
 
 # --- 2. IoU entre todas las manzanas reales y predichas -------------------------
 def matriz_iou(etiquetas_reales, n_reales, etiquetas_predichas, n_predichas):
-    """Matriz n_reales × n_predichas con el IoU de cada par de manzanas.
+    """Matriz n_reales x n_predichas con el IoU de cada par de manzanas.
 
     La intersección de todos los pares sale de un solo histograma conjunto de
     las dos imágenes de etiquetas: cada píxel suma 1 en la casilla
@@ -116,7 +116,7 @@ def emparejar(iou, umbral=UMBRAL_IOU):
 
 # --- 6. Contornos y distancia de Hausdorff --------------------------------------
 def contorno(mascara):
-    """Píxeles del borde interior: máscara − erosión 3×3 (gradiente morfológico interior).
+    """Píxeles del borde interior: máscara - erosión 3x3 (gradiente morfológico interior).
 
     Se añade un marco de ceros antes de erosionar: OpenCV trata lo que queda
     fuera de la imagen como primer plano al erosionar, y sin el marco una
@@ -247,17 +247,17 @@ def metricas_objeto(verdad, prediccion, umbral_iou=UMBRAL_IOU, separar=False, fr
 
 
 def clave_umbral(umbral):
-    """Sufijo de las columnas de la curva: 0,3 → "u30"."""
+    """Sufijo de las columnas de la curva: 0,3 --> "u30"."""
     return "u" + str(int(round(umbral * 100)))
 
 
 def fila_de_imagen(verdad, prediccion):
     """Todas las medidas por objeto de una imagen, para guardarlas en una fila.
 
-    - Medida principal: componentes conexas e IoU ≥ 0,5.
+    - Medida principal: componentes conexas e IoU >= 0,5.
     - Variante con watershed (sufijo `_ws`).
     - Verdaderos y falsos positivos y negativos con cada umbral de UMBRALES_CURVA
-      (sufijo `_u10` … `_u90`), para la curva de sensibilidad al umbral.
+      (sufijo `_u10` ... `_u90`), para la curva de sensibilidad al umbral.
     - El F1 de píxel y la matriz de confusión de píxel, para sumarla al juntar imágenes.
     """
     principal = metricas_objeto(verdad, prediccion, separar=False)
@@ -409,7 +409,7 @@ class ResultadoObjetos:
     def __init__(self):
         self.filas = []          # una por imagen
         self.resumen = {}        # una fila para la tabla
-        self.por_pliegue = {}    # métrica → lista con un valor por pliegue
+        self.por_pliegue = {}    # métrica --> lista con un valor por pliegue
 
 
 def objetos_validacion_cruzada(pipeline, modelo, muestras, pliegues):

@@ -19,14 +19,11 @@ Es un clasificador generativo: en vez de buscar una frontera entre clases
 - `probabilidad`: razón de verosimilitudes con priors iguales,
 
       P(manzana | x) = p(x | manzana) / (p(x | manzana) + p(x | fondo))
-                     = 1 / (1 + exp(log p(x | fondo) − log p(x | manzana)))
+                     = 1 / (1 + exp(log p(x | fondo) - log p(x | manzana)))
 
   Se usan priors iguales porque el muestreo toma tantos píxeles de manzana como
-  de fondo; el desequilibrio real (≈ 4 % de manzana) lo corrige la
+  de fondo. El desequilibrio real (≈ 4 % de manzana) lo corrige la
   calibración del umbral de `ModeloPorPixel`.
-
-Esta segmentación por GMM de color es el método clásico de referencia en
-MinneApple (Roy et al., 2019; Häni et al., 2020).
 
 Log-verosimilitud
 -----------------
@@ -38,7 +35,7 @@ partir de los parámetros que ha aprendido EM (`getMeans`, `getCovs`,
     log p(x) = log Σ_k π_k · N(x; μ_k, Σ_k)
 
 Se comprobó que coincide con `predict2` con covarianza diagonal y completa.
-Con covarianza esférica OpenCV usa log σ² en lugar de d · log σ² en el
+Con covarianza esférica OpenCV usa log σ² en lugar de d x log σ² en el
 determinante; aquí se usa la fórmula correcta.
 
 Hiperparámetros

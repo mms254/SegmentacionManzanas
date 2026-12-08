@@ -25,7 +25,7 @@ def curvas_desde_histogramas(histograma_manzana, histograma_fondo):
     """ROC, PR, ROC-AUC (trapecios), average precision y umbral de mejor F1.
 
     El umbral t recorre los niveles de mayor a menor y se predice manzana si
-    puntuación ≥ t. Los píxeles con la misma puntuación se tratan juntos.
+    puntuación >= t. Los píxeles con la misma puntuación se tratan juntos.
     """
     manzana = np.asarray(histograma_manzana, dtype=np.float64)
     fondo = np.asarray(histograma_fondo, dtype=np.float64)
@@ -34,7 +34,7 @@ def curvas_desde_histogramas(histograma_manzana, histograma_fondo):
     if total_manzana == 0 or total_fondo == 0:
         raise ValueError("Se necesitan píxeles de manzana y de fondo.")
 
-    # Recorriendo los niveles de mayor a menor, los acumulados son TP y FP
+    # Recorriendo los niveles de mayor a menor
     tp = np.cumsum(manzana[::-1])
     fp = np.cumsum(fondo[::-1])
     tpr = np.concatenate(([0.0], tp / total_manzana))

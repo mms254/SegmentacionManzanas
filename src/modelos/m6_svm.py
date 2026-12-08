@@ -1,6 +1,6 @@
 """M6: máquina de vectores soporte (SVM) por píxel, con `cv2.ml.SVM`.
 
-Es un modelo supervisado por píxel: el muestreo, las características
+Es un modelo supervisado por píxel, es decir, el muestreo, las características
 (color + gris + textura LBP + Sobel, estandarizadas), la calibración del umbral
 y el mapa de puntuación los hace `ModeloPorPixel` (src/modelos/por_pixel.py).
 
@@ -14,7 +14,7 @@ Cómo funciona
   el alcance de cada vector soporte (gamma grande = fronteras muy locales).
 - `probabilidad`: la SVM da la distancia con signo al hiperplano
   (`RAW_OUTPUT`), no una probabilidad. Se pasa por una sigmoide
-  p = 1 / (1 + exp(−d)): d = 0 (en la frontera) → 0,5; d grande → 1. Es una
+  p = 1 / (1 + exp(-d)): d = 0 (en la frontera) --> 0,5; d grande --> 1. Es una
   transformación monótona, así que no cambia las curvas ROC/PR y el umbral de
   decisión lo recalibra `ModeloPorPixel` de todos modos.
 
@@ -23,7 +23,7 @@ Signo de la salida cruda
 OpenCV ordena las etiquetas y la salida cruda es positiva para la clase
 con la etiqueta menor (el fondo, 0), al revés de lo que se esperaría. Para
 no depender de ese detalle, tras entrenar se comprueba con las propias
-muestras de entrenamiento qué signo corresponde a «manzana» y se guarda en
+muestras de entrenamiento qué signo corresponde a "manzana" y se guarda en
 `self.signo`.
 
 Hiperparámetros
@@ -38,7 +38,7 @@ Hiperparámetros
 Coste
 -----
 El entrenamiento de una SVM crece más que linealmente con el nº de muestras
-(≈ N²) y la predicción con el nº de vectores soporte, así que por defecto se
+(≈ N^2) y la predicción con el nº de vectores soporte, así que por defecto se
 usan 100 píxeles por clase y por imagen (≈ 16 000 muestras con 80 imágenes) y
 `paso_prediccion` = 3.
 """
@@ -109,7 +109,7 @@ class SVM(ModeloPorPixel):
         self.svm.setTermCriteria((cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 2000, 1e-3))
         self.svm.train(x, cv2.ml.ROW_SAMPLE, y)
 
-        # Signo de la salida cruda: positivo debe significar «manzana»
+        # Signo de la salida cruda: positivo debe significar "manzana"
         indices = np.linspace(0, len(x) - 1, min(MUESTRA_SIGNO, len(x))).astype(int)
         _, crudo = self.svm.predict(x[indices], flags=cv2.ml.STAT_MODEL_RAW_OUTPUT)
         crudo = crudo.ravel()

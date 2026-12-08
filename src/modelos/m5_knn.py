@@ -1,14 +1,14 @@
 """M5: K vecinos más cercanos (KNN) por píxel, con `cv2.ml.KNearest`.
 
-Es un modelo supervisado por píxel: toda la preparación (muestreo de
+Es un modelo supervisado por píxel, es decir, toda la preparación (muestreo de
 píxeles balanceado, vector de características estandarizado, calibración del
 umbral y mapa de puntuación) la hace `ModeloPorPixel` (src/modelos/por_pixel.py).
 Aquí solo se define cómo se entrena y cómo se puntúa un píxel.
 
 Cómo funciona
 -------------
-- `entrenar`: KNN no aprende ningún parámetro; guarda los N píxeles de
-  entrenamiento (N ≈ 2 · `pixeles_por_clase` · nº de imágenes) con su etiqueta
+- `entrenar`: KNN no aprende ningún parámetro. Guarda los N píxeles de
+  entrenamiento (N ≈ 2 x `pixeles_por_clase` x nº de imágenes) con su etiqueta
   (1 manzana, 0 fondo). Se usa búsqueda exacta (`KNEAREST_BRUTE_FORCE`) y la
   distancia euclídea sobre las características ya estandarizadas, por eso la
   estandarización es imprescindible: sin ella dominaría la de mayor rango.
@@ -19,7 +19,7 @@ Cómo funciona
 
 Hiperparámetros
 ---------------
-- `k`: pocos vecinos dan fronteras irregulares (ruido); muchos las suavizan.
+- `k`: pocos vecinos dan fronteras irregulares (ruido), muchos las suavizan.
   Se prueban solo valores impares para evitar empates.
 - `ponderar`: voto uniforme o ponderado por distancia.
 - `pixeles_por_clase`: tamaño de la muestra de entrenamiento. KNN es el modelo

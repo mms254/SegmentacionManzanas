@@ -1,6 +1,6 @@
 """M7: Random Forest por píxel, con `cv2.ml.RTrees`.
 
-Es un modelo supervisado por píxel: el muestreo, las características
+Es un modelo supervisado por píxel, es decir, el muestreo, las características
 (color + gris + textura LBP + Sobel), la calibración del umbral y el mapa de
 puntuación los hace `ModeloPorPixel` (src/modelos/por_pixel.py).
 
@@ -10,7 +10,7 @@ Cómo funciona
   con una muestra con reemplazo (bootstrap) de los píxeles y, en cada nodo,
   solo considera `variables_nodo` características elegidas al azar; eso
   descorrelaciona los árboles y hace que su voto conjunto sea más estable que
-  el de uno solo (Breiman, 2001). `profundidad` y `min_muestras` limitan lo que
+  el de uno solo. `profundidad` y `min_muestras` limitan lo que
   puede memorizar cada árbol.
 - `probabilidad`: la puntuación es la fracción de árboles que votan
   manzana (`DTREES_PREDICT_SUM` suma las etiquetas 0/1 de los árboles). Con
@@ -18,7 +18,7 @@ Cómo funciona
   lo que hace más tosca la calibración del umbral y las curvas ROC/PR; por
   eso el valor por defecto es 50.
 
-Detalles de OpenCV que importan
+Detalles de OpenCV
 -------------------------------
 - `setCVFolds(0)`: por defecto OpenCV hace validación cruzada interna y poda
   los árboles, lo que es lento y innecesario en un bosque. Se desactiva.

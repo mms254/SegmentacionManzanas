@@ -82,7 +82,7 @@ def predecir_test(nombre_modelo, muestras_desarrollo, muestras_test):
     """Reentrena el mejor E4 de un modelo con desarrollo y predice el test.
 
     Devuelve el estudio de Optuna, el preprocesado, y un diccionario
-    id_imagen → (máscara predicha, mapa de puntuación, segundos), a resolución original.
+    id_imagen --> (máscara predicha, mapa de puntuación, segundos), a resolución original.
     """
     clase = MODELOS[nombre_modelo]
     estudio = optuna.load_study(study_name="E4", storage=almacen_optuna(clase))
@@ -137,7 +137,7 @@ def ejecutar_test():
     """Evalúa los siete modelos en el test y guarda las tablas en resultados/test/.
 
     Devuelve un diccionario con las filas por imagen, el resumen de cada modelo,
-    el desglose por variedad, las predicciones (para las figuras del notebook),
+    el desglose por variedad, las predicciones,
     las muestras de test y la frontera de variedad.
     """
     datos_desarrollo = cargar_dataset()

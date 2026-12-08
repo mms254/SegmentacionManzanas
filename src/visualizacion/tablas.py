@@ -1,4 +1,4 @@
-"""Guardado de tablas de resultados en CSV y Markdown (sin pandas)."""
+"""Guardado de tablas de resultados en CSV y Markdown."""
 
 import csv
 
@@ -18,7 +18,7 @@ def guardar_csv(filas, ruta):
 
 
 def formatear(fila, columna):
-    """Texto de una celda: «media ± desviación» si existe `<columna>_std`."""
+    """Texto de una celda: 'media +- desviación' si existe `<columna>_std`."""
     valor = fila.get(columna, "")
     if not isinstance(valor, float):
         return str(valor)

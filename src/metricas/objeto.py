@@ -9,7 +9,7 @@ import numpy as np
 
 
 def medidas_forma(componente):
-    """Circularidad 4πA/P² y solidez A/A_convexa del contorno externo de una componente."""
+    """Circularidad 4piA/P² y solidez A/A_convexa del contorno externo de una componente."""
     contornos, _ = cv2.findContours(componente, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
     contorno = contornos[0]
     for candidato in contornos[1:]:
@@ -27,7 +27,7 @@ def medidas_forma(componente):
     return circularidad, solidez
 
 
-REFERENCIAS_DISCO = {}   # radio → (circularidad, solidez), para no recalcularlas
+REFERENCIAS_DISCO = {}   # radio --> (circularidad, solidez), para no recalcularlas
 
 
 def referencia_disco(radio):
