@@ -1,22 +1,22 @@
 """Vector de características por píxel para los modelos supervisados (M3, M5–M7).
 
-Para cada píxel de una `ImagenProcesada` se calculan hasta 8 características:
+Para cada píxel de una 'ImagenProcesada' se calculan hasta 8 características:
 
-- los 3 canales de color de `imagen.color` (RGB en P0, Lab en P7), porque la
-  crominancia es lo que separa la manzana del fondo (EDA, sección 5);
-- el gris del preprocesado (`imagen.gris`: estándar en P0, de manzana en P7);
+- los 3 canales de color de 'imagen.color' (RGB en P0, Lab en P7), porque la
+  crominancia es lo que separa la manzana del fondo;
+- el gris del preprocesado ('imagen.gris': estándar en P0, de manzana en P7);
 - el gris medio en una ventana, como contexto: una manzana es una mancha, no
   un píxel suelto;
-- con `usar_textura`, tres medidas de textura del gris estándar: la
+- con 'usar_textura', tres medidas de textura del gris estándar: la
   desviación local (variabilidad de intensidad), la magnitud de Sobel
   promediada (bordes) y P(manzana | código LBP), la textura que mejor
-  separa el fondo que el color confunde (EDA, sección 7).
+  separa el fondo que el color confunde.
 
-`ExtractorCaracteristicas.ajustar` aprende la retroproyección LBP y la media y
+'ExtractorCaracteristicas.ajustar' aprende la retroproyección LBP y la media y
 la desviación de cada característica, para estandarizarlas: KNN y SVM usan
 distancias, y sin estandarizar dominaría la característica de mayor rango.
 
-`muestrear_pixeles` elige los píxeles de entrenamiento: el mismo número de cada
+'muestrear_pixeles' elige los píxeles de entrenamiento: el mismo número de cada
 imagen y la mitad de cada clase, para que ni las imágenes con muchas manzanas
 ni el fondo (≈ 96 % de los píxeles) dominen el entrenamiento.
 """
@@ -27,7 +27,7 @@ from src.caracteristicas.textura import RetroproyeccionLBP, desviacion_local, ma
 from src.preprocesado.color import gris_estandar
 
 PARAMS_POR_DEFECTO = {
-    "ventana_contexto": 7,      # diámetro de una manzana a escala 0,5
+    "ventana_contexto": 7,      # algo más que el radio de una manzana a escala 0,5
     "ventana_desviacion": 5,
     "ventana_sobel": 3,
     "ventana_lbp": 9,
@@ -85,7 +85,7 @@ class ExtractorCaracteristicas:
         """Aprende con las imágenes de train y devuelve sus datos de entrenamiento (x, y).
 
         La media y la desviación se calculan con los píxeles muestreados
-        (`indices_muestra`, de `muestrear_pixeles`), que son los mismos con los
+        ('indices_muestra', de 'muestrear_pixeles'), que son los mismos con los
         que se entrena el modelo. x es N×F float32 ya estandarizada; y vale 1
         para manzana y 0 para fondo.
         """
@@ -122,7 +122,7 @@ class ExtractorCaracteristicas:
 def muestrear_pixeles(mascaras, por_clase_y_imagen, generador):
     """Índices (en la imagen aplanada) de los píxeles de entrenamiento de cada imagen.
 
-    De cada imagen se toman hasta `por_clase_y_imagen` píxeles de manzana y el
+    De cada imagen se toman hasta 'por_clase_y_imagen' píxeles de manzana y el
     mismo número de fondo. Si una imagen tiene menos píxeles de manzana, se
     toman todos.
     """

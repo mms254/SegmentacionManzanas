@@ -13,9 +13,9 @@ Repositorio: <https://github.com/mms254/SegmentacionManzanas>
 | Test externo, píxel | M3 GMM | 0,520 |
 | Validación cruzada, manzana (IoU ≥ 0,5) | M5 KNN | 0,571 |
 
-El mejor modelo depende de la medida y del conjunto, 
-el resultado de validación
-cruzada no predice necesariamente cuál generalizará mejor al test externo.
+El mejor modelo depende de la medida y del conjunto. El resultado de
+validación cruzada no predice necesariamente cuál generalizará mejor al test
+externo.
 
 ## Fase 0: datos, métricas y EDA
 

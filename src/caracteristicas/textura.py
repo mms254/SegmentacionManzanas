@@ -102,8 +102,8 @@ def contraste_lbp(gris):
 class RetroproyeccionLBP:
     """P(manzana | código LBP), aprendida con los histogramas de train.
 
-    `fit` cuenta los códigos LBP de los píxeles de manzana y de fondo, normaliza
-    cada histograma y calcula h_manzana / (h_manzana + h_fondo). `transform`
+    'fit' cuenta los códigos LBP de los píxeles de manzana y de fondo, normaliza
+    cada histograma y calcula h_manzana / (h_manzana + h_fondo). 'transform'
     sustituye cada código por esa probabilidad y la promedia en una ventana,
     porque un solo código es muy ruidoso y la textura es una propiedad de la
     vecindad.

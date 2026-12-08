@@ -1,7 +1,7 @@
 """Carga del dataset y reparto en pliegues para la validación cruzada.
 
 Las imágenes se guardan en RGB y las máscaras como booleanas (manzana = True).
-La primera vez cada imagen se guarda también en `.cache/` como .npy, porque
+La primera vez cada imagen se guarda también en '.cache/' como .npy, porque
 decodificar los PNG cada vez es lento.
 """
 
@@ -37,7 +37,7 @@ def leer_imagen(ruta, modo):
 
 
 def leer_con_cache(ruta, ruta_cache, modo):
-    # Lee la imagen del .npy de la caché si existe, si no, la decodifica (en RGB si es en color) y la guarda.
+    # Lee la imagen del .npy de la caché si existe. Si no, la decodifica (en RGB si es en color) y la guarda.
     if ruta_cache.is_file():
         return np.load(ruta_cache)
     imagen = leer_imagen(ruta, modo)
@@ -57,7 +57,7 @@ def variedad_de(id_imagen):
 
 
 def cargar_dataset(carpeta=DATASET_DIR, carpeta_cache=CACHE_DIR):
-    # Lista de `Dato`, ordenada por identificador.
+    # Lista de 'Dato', ordenada por identificador.
     rutas = sorted((carpeta / "imagenes").glob("*.png"))
     if len(rutas) == 0:
         raise FileNotFoundError(f"No hay imágenes en {carpeta / 'imagenes'}")
@@ -78,8 +78,8 @@ def pliegues_estratificados(datos, n_pliegues=N_FOLDS, semilla=RANDOM_SEED):
 
     Cada imagen aparece exactamente una vez en validación. Dentro de cada
     variedad las imágenes se barajan (semilla fija) y se reparten en orden entre
-    los pliegues, la variedad siguiente empieza en el pliegue donde terminó la
-    anterior, así los pliegues quedan del mismo tamaño (66 + 34 → 5 × 20, con
+    los pliegues. La variedad siguiente empieza en el pliegue donde terminó la
+    anterior, así que los pliegues quedan del mismo tamaño (66 + 34 → 5 × 20, con
     13–14 amarillas y 6–7 rojas en cada uno).
     """
     por_variedad = {}
