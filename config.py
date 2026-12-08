@@ -1,3 +1,5 @@
+"""Configuración global: rutas del proyecto y parámetros compartidos por el pipeline."""
+
 from pathlib import Path
 
 

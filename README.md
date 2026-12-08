@@ -5,16 +5,29 @@ procesamiento de imagen y aprendizaje clásico, sin redes neuronales profundas.
 
 Repositorio: <https://github.com/mms254/SegmentacionManzanas>
 
+## Resultados destacados
+
+| Criterio | Modelo | F1 |
+|---|---|---:|
+| Validación cruzada, píxel (E4) | M7 Random Forest | 0,756 |
+| Test externo, píxel | M3 GMM | 0,520 |
+| Validación cruzada, manzana (IoU ≥ 0,5) | M5 KNN | 0,571 |
+
+El mejor modelo depende de la medida y del conjunto, 
+el resultado de validación
+cruzada no predice necesariamente cuál generalizará mejor al test externo.
+
 ## Fase 0: datos, métricas y EDA
 
 El loader de `src/datos/loader.py` empareja imágenes y máscaras por nombre,
 convierte las imágenes BGR de OpenCV a RGB, binariza las máscaras con el umbral
 `>127` y guarda una caché local `.npy` en `.cache/`.
-El test lo forman imágenes nuevas que se entregan aparte, así que las 100
-imágenes son el conjunto de desarrollo y se usa validación cruzada de 5
-pliegues (`pliegues_estratificados`, `N_FOLDS = 5` en `config.py`): 5 pliegues de 20
-imágenes, por imagen, estratificados por variedad y con semilla fija. Cada
-imagen se valida una sola vez y cada pliegue tiene 13–14 amarillas y 6–7 rojas.
+El test externo contiene 30 imágenes nuevas en `manzanas_test_set/`, separadas
+del conjunto de desarrollo. Las 100 imágenes de desarrollo se evalúan con
+validación cruzada de 5 pliegues (`pliegues_estratificados`, `N_FOLDS = 5` en
+`config.py`): 5 pliegues de 20 imágenes, por imagen, estratificados por
+variedad y con semilla fija. Cada imagen se valida una sola vez y cada pliegue
+tiene 13–14 amarillas y 6–7 rojas.
 `img_000`–`img_065` son amarillas (66) y `img_066`–`img_099` rojas (34),
 comprobado midiendo el color de las máscaras.
 
@@ -28,12 +41,12 @@ comprobado midiendo el color de las máscaras.
   rojo, candidatos a "gris de manzana" y retroproyección del histograma 2D,
   que reutiliza el preprocesado.
 - `src/caracteristicas/textura.py`: desviación local, Sobel, Laplaciana de la
-  Gaussiana, LBP, contraste LBP y retroproyección de códigos LBP, que usan los
-  modelos supervisados.
+  Gaussiana, LBP, contraste LBP y retroproyección de códigos LBP. Los modelos
+  supervisados usan la desviación local, Sobel y la retroproyección LBP.
 - `src/preprocesado/ruido.py`: estimación de ruido (Immerkær, sal y pimienta) y
   simulación de ruido para el experimento de robustez.
 
-## Entorno, EDA y pruebas
+## Entorno de ejecución
 
 Se necesita Python 3.10 o posterior (NumPy ≥ 2.0). En Windows, crea y activa el
 entorno virtual con:
@@ -235,10 +248,38 @@ Nota: `cv2.ml` no está en OpenCV 5, por eso `requirements.txt` fija
   en validación cruzada y en el test, y E1, E2 y E4 de cada modelo. Resultados
   en `resultados/estadistica/`.
 
-Hay que ejecutar `metricas_objeto.ipynb` (≈16 min) antes que `test.ipynb`
-(≈5 min), que compara las métricas por objeto del test con las de validación
-cruzada, y los dos antes que `estadistica.ipynb` (≈8 min), que usa el F1 por
-imagen que guardan.
+### Orden de ejecución de los resultados
+
+Ejecuta los notebooks desde la raíz del repositorio y con el kernel del entorno
+del proyecto. Para generar los resultados finales, sigue este orden:
+
+1. [`experimentos/modelos.ipynb`](./experimentos/modelos.ipynb): genera los
+   resultados de E1–E4 y las búsquedas de Optuna. Con las bases de datos ya
+   guardadas tarda alrededor de una hora; sin ellas, las búsquedas pueden
+   prolongarse muchas horas.
+2. [`experimentos/metricas_objeto.ipynb`](./experimentos/metricas_objeto.ipynb):
+   calcula las métricas por manzana en validación cruzada. La última ejecución
+   registrada tardó unos 23 minutos; el tiempo depende del equipo.
+3. [`experimentos/test.ipynb`](./experimentos/test.ipynb): compara el test
+   externo con la validación cruzada y tarda alrededor de 5 minutos. Ejecútalo
+   para la evaluación final y no uses sus resultados para ajustar los modelos.
+4. [`experimentos/estadistica.ipynb`](./experimentos/estadistica.ipynb):
+   compara los resultados por imagen y tarda alrededor de 8 minutos.
+
+Los notebooks de EDA y preprocesado se describen en sus secciones anteriores.
+Para ejecutar estos cuatro notebooks desde PowerShell:
+
+```powershell
+.\.venv-project\Scripts\jupyter-nbconvert.exe --to notebook --execute --inplace experimentos/modelos.ipynb
+.\.venv-project\Scripts\jupyter-nbconvert.exe --to notebook --execute --inplace experimentos/metricas_objeto.ipynb
+.\.venv-project\Scripts\jupyter-nbconvert.exe --to notebook --execute --inplace experimentos/test.ipynb
+.\.venv-project\Scripts\jupyter-nbconvert.exe --to notebook --execute --inplace experimentos/estadistica.ipynb
+```
+
+`metricas_objeto.ipynb` genera los resultados por imagen que necesita el análisis
+estadístico y el resumen que usa el notebook del test para compararlo con la
+validación cruzada. `estadistica.ipynb` necesita, por tanto, los resultados de
+los tres pasos anteriores.
 
 ## Exploración de las predicciones con FiftyOne
 

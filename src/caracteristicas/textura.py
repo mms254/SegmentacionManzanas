@@ -22,12 +22,12 @@ VECINOS = [(-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1)]
 
 
 def media_local(mapa, ventana):
-    """Media en una ventana cuadrada (filtro de media)."""
+    # Media en una ventana cuadrada (filtro de media).
     return cv2.blur(np.asarray(mapa, dtype=np.float64), (ventana, ventana))
 
 
 def desviacion_local(gris, ventana):
-    """Desviación típica local: sqrt(media(I²) − media(I)²)."""
+    # Desviación típica local: sqrt(media(I²) − media(I)²).
     imagen = np.asarray(gris, dtype=np.float64)
     media = cv2.blur(imagen, (ventana, ventana))
     media_cuadrados = cv2.blur(imagen * imagen, (ventana, ventana))
@@ -36,7 +36,7 @@ def desviacion_local(gris, ventana):
 
 
 def magnitud_sobel(gris):
-    """Magnitud del gradiente sqrt(Gx² + Gy²) con operadores de Sobel 3×3."""
+    # Magnitud del gradiente sqrt(Gx² + Gy²) con operadores de Sobel 3×3.
     imagen = np.asarray(gris, dtype=np.float64)
     gradiente_x = cv2.Sobel(imagen, cv2.CV_64F, 1, 0, ksize=3)
     gradiente_y = cv2.Sobel(imagen, cv2.CV_64F, 0, 1, ksize=3)
@@ -44,13 +44,13 @@ def magnitud_sobel(gris):
 
 
 def magnitud_log(gris, sigma):
-    """Valor absoluto de la Laplaciana de la Gaussiana (suavizado + Laplace)."""
+    # Valor absoluto de la Laplaciana de la Gaussiana (suavizado + Laplace).
     suavizada = cv2.GaussianBlur(np.asarray(gris, dtype=np.float64), (0, 0), sigma)
     return np.abs(cv2.Laplacian(suavizada, cv2.CV_64F, ksize=3))
 
 
 def vecinos_de(gris):
-    """Los 8 vecinos de cada píxel (bordes replicados), como imágenes float."""
+    # Los 8 vecinos de cada píxel (bordes replicados), como imágenes float.
     imagen = np.asarray(gris, dtype=np.float64)
     ampliada = cv2.copyMakeBorder(imagen, 1, 1, 1, 1, cv2.BORDER_REPLICATE)
     alto, ancho = imagen.shape
@@ -63,7 +63,7 @@ def vecinos_de(gris):
 
 
 def codigos_lbp(gris):
-    """Código LBP (0–255) de cada píxel: bit 1 si el vecino es ≥ que el centro."""
+    # Código LBP (0–255) de cada píxel: bit 1 si el vecino es ≥ que el centro.
     centro = np.asarray(gris, dtype=np.float64)
     codigos = np.zeros(centro.shape, dtype=np.int32)
     vecinos = vecinos_de(gris)
@@ -123,6 +123,7 @@ class RetroproyeccionLBP:
             histograma_fondo += np.bincount(codigos[~mascara], minlength=256)
         if histograma_manzana.sum() == 0 or histograma_fondo.sum() == 0:
             raise ValueError("Se necesitan píxeles de manzana y de fondo.")
+        # Normalizar por clase evita que el fondo domine por tener más píxeles.
         histograma_manzana /= histograma_manzana.sum()
         histograma_fondo /= histograma_fondo.sum()
         total = histograma_manzana + histograma_fondo

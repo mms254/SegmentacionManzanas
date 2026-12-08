@@ -8,8 +8,8 @@ Para cada píxel de una `ImagenProcesada` se calculan hasta 8 características:
 - el gris medio en una ventana, como contexto: una manzana es una mancha, no
   un píxel suelto;
 - con `usar_textura`, tres medidas de textura del gris estándar: la
-  desviación local (rugosidad: las hojas tienen más bordes), la magnitud de
-  Sobel promediada (bordes) y P(manzana | código LBP), la textura que mejor
+  desviación local (variabilidad de intensidad), la magnitud de Sobel
+  promediada (bordes) y P(manzana | código LBP), la textura que mejor
   separa el fondo que el color confunde (EDA, sección 7).
 
 `ExtractorCaracteristicas.ajustar` aprende la retroproyección LBP y la media y
@@ -27,7 +27,7 @@ from src.caracteristicas.textura import RetroproyeccionLBP, desviacion_local, ma
 from src.preprocesado.color import gris_estandar
 
 PARAMS_POR_DEFECTO = {
-    "ventana_contexto": 7,      # ≈ diámetro de una manzana a escala 0,5
+    "ventana_contexto": 7,      # diámetro de una manzana a escala 0,5
     "ventana_desviacion": 5,
     "ventana_sobel": 3,
     "ventana_lbp": 9,
@@ -44,7 +44,7 @@ RANGOS = {
 
 
 class ExtractorCaracteristicas:
-    """Calcula el vector de características de cada píxel."""
+    # Calcula el vector de características de cada píxel.
 
     def __init__(self, params=None):
         self.params = dict(PARAMS_POR_DEFECTO)
@@ -58,13 +58,14 @@ class ExtractorCaracteristicas:
         self.desviacion = None
 
     def nombres(self):
+        # Nombres de las características en el mismo orden que las columnas del vector.
         nombres = ["color_1", "color_2", "color_3", "gris", "gris_medio_local"]
         if self.params["usar_textura"]:
             nombres.extend(["desviacion_local", "sobel", "lbp_retroproyectado"])
         return nombres
 
     def calcular(self, imagen):
-        """Características sin estandarizar, H×W×F float32."""
+        # Características sin estandarizar, H×W×F float32.
         mapas = []
         for canal in range(3):
             mapas.append(imagen.color[:, :, canal].astype(np.float32))
@@ -98,11 +99,13 @@ class ExtractorCaracteristicas:
         filas_y = []
         for imagen, mascara, indices in zip(imagenes, mascaras, indices_muestra):
             caracteristicas = self.calcular(imagen)
+            # Los índices se refieren a los mapas aplanados por píxel.
             filas_x.append(caracteristicas.reshape(-1, caracteristicas.shape[-1])[indices])
             filas_y.append(np.asarray(mascara, dtype=bool).ravel()[indices].astype(np.int32))
         x = np.concatenate(filas_x)
         self.media = x.mean(axis=0)
         self.desviacion = x.std(axis=0)
+        # Una característica constante no debe provocar una división por cero.
         self.desviacion[self.desviacion == 0] = 1.0
         x = ((x - self.media) / self.desviacion).astype(np.float32)
         return x, np.concatenate(filas_y)

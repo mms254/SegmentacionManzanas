@@ -12,8 +12,7 @@ from config import CACHE_DIR, DATASET_DIR, N_FOLDS, RANDOM_SEED, YELLOW_IMAGE_MA
 
 
 class Dato:
-    """Una imagen del dataset con su máscara y su variedad ("amarilla" o "roja")."""
-
+    # Una imagen del dataset con su máscara y su variedad ("amarilla" o "roja").
     def __init__(self, id_imagen, imagen, mascara, variedad):
         self.id_imagen = id_imagen
         self.imagen = imagen
@@ -22,15 +21,14 @@ class Dato:
 
 
 class Pliegue:
-    """Un pliegue de la validación cruzada: identificadores de entrenamiento y de validación."""
-
+    # Un pliegue de la validación cruzada: identificadores de entrenamiento y de validación.
     def __init__(self, entrenamiento, validacion):
         self.entrenamiento = entrenamiento
         self.validacion = validacion
 
 
 def leer_imagen(ruta, modo):
-    """Lee una imagen con OpenCV en el modo indicado (color o gris)."""
+    # Lee una imagen con OpenCV en el modo indicado (color o gris).
     # np.fromfile + imdecode funciona también con rutas con tildes en Windows
     imagen = cv2.imdecode(np.fromfile(ruta, dtype=np.uint8), modo)
     if imagen is None:
@@ -39,7 +37,7 @@ def leer_imagen(ruta, modo):
 
 
 def leer_con_cache(ruta, ruta_cache, modo):
-    """Lee la imagen del .npy de la caché si existe; si no, la decodifica (en RGB si es en color) y la guarda."""
+    # Lee la imagen del .npy de la caché si existe, si no, la decodifica (en RGB si es en color) y la guarda.
     if ruta_cache.is_file():
         return np.load(ruta_cache)
     imagen = leer_imagen(ruta, modo)
@@ -51,7 +49,7 @@ def leer_con_cache(ruta, ruta_cache, modo):
 
 
 def variedad_de(id_imagen):
-    """img_000–img_065 son amarillas y el resto rojas (ver config.py)."""
+    # img_000–img_065 son amarillas y el resto rojas.
     numero = int(id_imagen.split("_")[-1])
     if numero <= YELLOW_IMAGE_MAX_INDEX:
         return "amarilla"
@@ -59,7 +57,7 @@ def variedad_de(id_imagen):
 
 
 def cargar_dataset(carpeta=DATASET_DIR, carpeta_cache=CACHE_DIR):
-    """Lista de `Dato`, ordenada por identificador."""
+    # Lista de `Dato`, ordenada por identificador.
     rutas = sorted((carpeta / "imagenes").glob("*.png"))
     if len(rutas) == 0:
         raise FileNotFoundError(f"No hay imágenes en {carpeta / 'imagenes'}")
@@ -80,7 +78,7 @@ def pliegues_estratificados(datos, n_pliegues=N_FOLDS, semilla=RANDOM_SEED):
 
     Cada imagen aparece exactamente una vez en validación. Dentro de cada
     variedad las imágenes se barajan (semilla fija) y se reparten en orden entre
-    los pliegues; la variedad siguiente empieza en el pliegue donde terminó la
+    los pliegues, la variedad siguiente empieza en el pliegue donde terminó la
     anterior, así los pliegues quedan del mismo tamaño (66 + 34 → 5 × 20, con
     13–14 amarillas y 6–7 rojas en cada uno).
     """
